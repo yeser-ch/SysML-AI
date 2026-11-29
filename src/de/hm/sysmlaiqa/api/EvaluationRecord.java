@@ -8,15 +8,13 @@ import java.util.List;
 /** Ein Datensatz = eine Antwort mit vollständigem Versuchsaufbau (eine Zeile im Log). */
 public class EvaluationRecord {
 
-    public static final String PLUGIN_VERSION = "3.5.2-ws2627";
+    public static final String PLUGIN_VERSION = "3.6.0-ws2627";
 
     public String runId = "chat";
     public String testId = "";
-    public String category = "";
     public int repetition = 1;
     public String timestamp = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
     public String question = "";
-    public String expectedAnswer = "";
     public String focusElement = "";
     public String systemPromptSha = "";
     public String systemPromptSource = "";
@@ -35,8 +33,8 @@ public class EvaluationRecord {
         AskSettings s = settings;
         ExplanationService.Answer a = answer;
         return Arrays.asList(
-                runId, testId, category, String.valueOf(repetition), timestamp,
-                question, expectedAnswer, a == null ? "" : a.text, "", "",
+                runId, testId, String.valueOf(repetition), timestamp,
+                question, a == null ? "" : a.text,
                 s.model, a == null ? "" : a.modelUsed, a == null ? "" : a.modelVersion,
                 a == null ? "false" : String.valueOf(a.success),
                 a == null || a.finishReason == null ? "" : a.finishReason,
@@ -67,6 +65,11 @@ public class EvaluationRecord {
                 idCheck == null ? "" : String.join(" ", idCheck.unknown),
                 answerSha(), PLUGIN_VERSION
         );
+    }
+
+    /** Werte für die Datei des Testlaufs, Reihenfolge wie {@link EvaluationLog#RUN_COLUMNS}. */
+    List<String> runValues() {
+        return Arrays.asList(testId, question, answer == null ? "" : answer.text);
     }
 
     /** Unbekannte Tokenzahlen (-1) bleiben leer, damit Summen in Excel stimmen. */

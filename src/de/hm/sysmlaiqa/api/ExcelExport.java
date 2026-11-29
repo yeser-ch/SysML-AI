@@ -19,9 +19,9 @@ import java.util.zip.ZipOutputStream;
  * Erzeugt aus einer Log-CSV eine formatierte Excel-Datei (.xlsx) daneben – ohne externe Bibliothek.
  *
  * Die CSV bleibt die Rohdatenquelle (das Plugin hängt dort nur an). Die .xlsx ist die lesbare Ansicht:
- * wichtige Spalten vorne, feste Spaltenbreiten und Zeilenhöhen, fixierte Kopfzeile, Filter, hervorgehobene
- * Bewertungsspalten mit Auswahlliste, technische Spalten gruppiert (über "+" einblendbar), zweites Blatt mit
- * Erklärung aller Spalten.
+ * wichtige Spalten vorne, feste Spaltenbreiten und Zeilenhöhen, fixierte Kopfzeile, Filter, technische Spalten
+ * gruppiert (über "+" einblendbar), zweites Blatt mit Erklärung aller Spalten, drittes Blatt mit Tokens.
+ * Die Datei eines Testlaufs (nur id;question;answer) wird als einfache Tabelle mit nur einem Blatt erzeugt.
  */
 public final class ExcelExport {
 
@@ -32,8 +32,8 @@ public final class ExcelExport {
 
     /** Spalten, die vorne stehen und sichtbar bleiben (in dieser Reihenfolge), mit Breite in Zeichen. */
     private static final Object[][] MAIN = {
-            {"run_id", 17}, {"test_id", 11}, {"category", 12}, {"repetition", 13}, {"timestamp", 20},
-            {"question", 45}, {"expected_answer", 35}, {"answer", 75}, {"rating", 17}, {"rating_notes", 30},
+            {"id", 11}, {"run_id", 17}, {"test_id", 11}, {"repetition", 13}, {"timestamp", 20},
+            {"question", 50}, {"answer", 90},
             {"model_version", 22}, {"success", 11}, {"duration_s", 13},
             {"prompt_tokens", 14}, {"answer_tokens", 14}, {"thoughts_tokens", 15}, {"total_tokens", 14},
             {"ids_unknown", 14},
@@ -52,14 +52,10 @@ public final class ExcelExport {
         String[][] d = {
                 {"run_id", "Testlauf (Datum-Uhrzeit) oder \"chat\" für einzeln gestellte Fragen"},
                 {"test_id", "ID des Testfalls aus der CSV mit den Testfällen"},
-                {"category", "A Retrieval, B Structure, C Semantics, D Uncertainty"},
                 {"repetition", "Wiederholung der Frage (1, 2, 3 …)"},
                 {"timestamp", "Zeitpunkt der Antwort"},
                 {"question", "Frage, genau so wie sie an die KI ging"},
-                {"expected_answer", "Referenzantwort (Ground Truth) aus den Testfällen"},
                 {"answer", "Antwort der KI, zur besseren Lesbarkeit ohne Markdown-Zeichen (Originaltext in der CSV). Ganzer Text: Zelle anklicken und oben in der Bearbeitungsleiste lesen oder Zeile vergrößern"},
-                {"rating", "Eure Bewertung (Auswahlliste, andere Werte möglich)"},
-                {"rating_notes", "Begründung zur Bewertung"},
                 {"model_requested", "Gewähltes KI-Modell"},
                 {"model_used", "Modell, an das die Anfrage ging (anders nur mit Fallback)"},
                 {"model_version", "Tatsächlich antwortendes Modell laut Google – für Modellvergleiche diese Spalte nehmen"},
@@ -176,16 +172,20 @@ public final class ExcelExport {
 
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bos)) {
-            put(zip, "[Content_Types].xml", CONTENT_TYPES);
+            // Datei eines Testlaufs (id;question;answer): nur ein Blatt, keine Info- und Token-Blätter
+            boolean simple = !header.contains("run_id");
+            put(zip, "[Content_Types].xml", simple ? CONTENT_TYPES_SIMPLE : CONTENT_TYPES);
             put(zip, "_rels/.rels", ROOT_RELS);
-            put(zip, "xl/_rels/workbook.xml.rels", WORKBOOK_RELS);
+            put(zip, "xl/_rels/workbook.xml.rels", simple ? WORKBOOK_RELS_SIMPLE : WORKBOOK_RELS);
             put(zip, "xl/styles.xml", STYLES);
             String lastCol = col(order.size() - 1);
             int lastRow = rows.size();
-            put(zip, "xl/workbook.xml", workbook(lastCol, lastRow));
+            put(zip, "xl/workbook.xml", workbook(lastCol, lastRow, simple));
             put(zip, "xl/worksheets/sheet1.xml", answersSheet(rows, header, order, widths, mainCount));
-            put(zip, "xl/worksheets/sheet2.xml", columnsSheet(header, order));
-            put(zip, "xl/worksheets/sheet3.xml", summarySheet(rows, header));
+            if (!simple) {
+                put(zip, "xl/worksheets/sheet2.xml", columnsSheet(header, order));
+                put(zip, "xl/worksheets/sheet3.xml", summarySheet(rows, header));
+            }
         }
         return bos.toByteArray();
     }
@@ -238,7 +238,7 @@ public final class ExcelExport {
                 if (name.equals("answer")) v = readable(v);
                 int style;
                 if (name.startsWith("rating")) style = S_RATING;
-                else if (name.equals("question") || name.equals("expected_answer") || name.equals("answer")
+                else if (name.equals("question") || name.equals("answer")
                         || name.equals("unknown_ids")) style = S_WRAP;
                 else if (name.equals("success")) style = failed ? S_BAD : S_OK;
                 else if (name.equals("ids_unknown") && !v.isEmpty() && !v.equals("0")) style = S_BAD;
@@ -282,8 +282,9 @@ public final class ExcelExport {
         int r = 2;
         x.append("<row r=\"").append(r).append("\">");
         cell(x, 0, r, "Note", S_TEXT, false);
-        cell(x, 1, r, "This file is rebuilt automatically from the CSV next to it. Rate in a copy (File → Save as) "
-                + "or in the file of a finished test run in the folder runs. Technical columns are grouped: click \"+\" above the columns to show them.", S_WRAP, false);
+        cell(x, 1, r, "This file is rebuilt automatically from the CSV next to it – do not edit it. It contains the full setup "
+                + "of every answer (for reproducibility). For rating, copy the answers from the files in the folder runs "
+                + "(id, question, answer). Technical columns are grouped: click \"+\" above the columns to show them.", S_WRAP, false);
         x.append("</row>");
         r++;
         for (int c = 0; c < order.size(); c++) {
@@ -368,12 +369,14 @@ public final class ExcelExport {
         }
     }
 
-    private static String workbook(String lastCol, int lastRow) {
+    private static String workbook(String lastCol, int lastRow, boolean simple) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
                 + "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" "
                 + "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
                 + "<bookViews><workbookView activeTab=\"0\"/></bookViews>"
-                + "<sheets><sheet name=\"Answers\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Columns\" sheetId=\"2\" r:id=\"rId2\"/><sheet name=\"Tokens\" sheetId=\"3\" r:id=\"rId4\"/></sheets>"
+                + (simple
+                ? "<sheets><sheet name=\"Answers\" sheetId=\"1\" r:id=\"rId1\"/></sheets>"
+                : "<sheets><sheet name=\"Answers\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Columns\" sheetId=\"2\" r:id=\"rId2\"/><sheet name=\"Tokens\" sheetId=\"3\" r:id=\"rId4\"/></sheets>")
                 + "<definedNames><definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">"
                 + "Answers!$A$1:$" + lastCol + "$" + Math.max(2, lastRow) + "</definedName></definedNames>"
                 + "</workbook>";
@@ -458,6 +461,10 @@ public final class ExcelExport {
             + "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>"
             + "</Types>";
 
+    private static final String CONTENT_TYPES_SIMPLE = CONTENT_TYPES
+            .replace("<Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>", "")
+            .replace("<Override PartName=\"/xl/worksheets/sheet3.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>", "");
+
     private static final String ROOT_RELS = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
             + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
             + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>"
@@ -469,6 +476,12 @@ public final class ExcelExport {
             + "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/>"
             + "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>"
             + "<Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet3.xml\"/>"
+            + "</Relationships>";
+
+    private static final String WORKBOOK_RELS_SIMPLE = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+            + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>"
+            + "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>"
             + "</Relationships>";
 
     /*

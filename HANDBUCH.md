@@ -355,13 +355,13 @@ So geht's:
 
 Für Messungen werden Fragen nicht einzeln getippt, sondern als Liste in einer CSV-Datei vorbereitet und automatisch abgearbeitet.
 
-1. **Testfälle anlegen:** Vorlage [`evaluation/testcases_template.csv`](evaluation/testcases_template.csv) in Excel öffnen. Pro Zeile eine Frage mit ID, Kategorie (A–D) und Referenzantwort. Details: [`evaluation/README.md`](evaluation/README.md).
+1. **Fragen anlegen:** Vorlage [`evaluation/testcases_template.csv`](evaluation/testcases_template.csv) in Excel öffnen. Sie hat nur zwei Spalten: **id** (z. B. `A-01`) und **question**. Referenzantworten und Bewertung gehören in eure eigene Bewertungstabelle. Details: [`evaluation/README.md`](evaluation/README.md).
 2. Im Plugin die Einstellungen wählen (Modell, Context, Format, Temperatur, Thinking, Repetitions …). Der Testlauf nutzt genau diese Einstellungen und den aktuellen System-Prompt.
 3. **Run test suite…** klicken und die CSV-Datei auswählen. Ist das Modell noch nicht exportiert (oder der Context seit dem Export geändert), fragt das Plugin zuerst *Export now … and then choose the test cases?*. Mit **Yes** exportiert es und öffnet danach die Dateiauswahl.
 
    ![Rückfrage, wenn noch kein Export vorliegt](docs/images/test-suite-export-confirm.png)
 4. Im folgenden Fenster prüfen:
-   - Anzahl der geladenen Testfälle je Kategorie
+   - Anzahl der geladenen Fragen
    - **Models**: ein Modell oder mehrere, durch Komma getrennt. Mehrere Modelle laufen nacheinander mit denselben Fragen, so lassen sich Modellgrößen vergleichen
    - **Extra pause**: normalerweise 0. Bei Limits wartet das Plugin selbst
 5. **OK**, danach die Sicherheitsfrage mit der Gesamtzahl der Anfragen mit **Yes** bestätigen.
@@ -370,7 +370,7 @@ Für Messungen werden Fragen nicht einzeln getippt, sondern als Liste in einer C
 
 Rechts neben *Your question:* steht laufend, was das Plugin gerade tut (welche Frage, Hochladen, Warten auf ein Google-Limit mit Sekunden). Wartet es dort, ist das normal: Im Free Tier sind nur wenige Anfragen pro Minute erlaubt.
 
-Während des Laufs erscheint pro Antwort eine Zeile mit Nummer, Testfall, Modell, *ok* oder *failed*, Dauer und dem Anfang der Antwort. Zum Abbrechen **Stop test run** oder unten **Stop** (der Knopf *Send*) klicken. Das bricht sofort ab, auch die gerade laufende Frage, selbst wenn das Plugin wegen eines Limits wartet oder das Modell hochlädt. Im Chat steht *Stopping the test run …*, danach *Test run … stopped*. Bisherige Ergebnisse bleiben in `runs/run_<id>.csv` und `.xlsx` gespeichert; die abgebrochene Frage steht dort mit *Cancelled by user.* Die Enter-Taste stoppt einen Testlauf nicht.
+Während des Laufs erscheint pro Antwort eine Zeile mit Nummer, Testfall, Modell, *ok* oder *failed*, Dauer und dem Anfang der Antwort. Zum Abbrechen **Stop test run** oder unten **Stop** (der Knopf *Send*) klicken. Das bricht sofort ab, auch die gerade laufende Frage, selbst wenn das Plugin wegen eines Limits wartet oder das Modell hochlädt. Im Chat steht *Stopping the test run …*, danach *Test run … stopped*. Bisherige Ergebnisse bleiben in `runs/run_<id>_<KI-Modell>.csv` und `.xlsx` gespeichert; die abgebrochene Frage steht dort mit *Cancelled by user.* Die Enter-Taste stoppt einen Testlauf nicht.
 
 ![Laufender Testlauf: Stop test run, Stop und Live-Status (hier Wartezeit wegen eines Minutenlimits)](docs/images/test-suite-running.png)
 
@@ -392,19 +392,20 @@ Im Testlauf gilt immer: jede Frage in einem neuen Chat, kein Fallback-Modell. Be
 
 | Datei / Ordner | Inhalt |
 | --- | --- |
-| **`answers_log.xlsx`** | jede Antwort, auch aus dem Chat (`run_id = chat`), formatiert für Excel |
-| **`runs\run_<Datum-Uhrzeit>.xlsx`** | ein Testlauf, formatiert für Excel. **Diese Datei bewerten** |
+| **`runs\run_<Datum-Uhrzeit>_<KI-Modell>.xlsx`** | ein Testlauf, eine Datei pro KI-Modell. Nur **id, question, answer** – zum Herauskopieren in eure Bewertungstabelle |
+| **`answers_log.xlsx`** | jede Antwort, auch aus dem Chat (`run_id = chat`), mit allen Einstellungen, Tokens und Prüfsummen |
 | `answers_log.csv`, `runs\….csv` | dieselben Daten als Rohdaten (für Auswertungen mit Python, R usw.) |
 | `archive\prompts\` | jeder verwendete System-Prompt im Wortlaut |
 | `archive\exports\` | jeder verwendete Modellexport, genau wie gesendet (`.json` für SysML v1, `.sysml` für SysML v2) |
 | `prompts\` | eure im Fenster geänderten System-Prompts (nur wenn ihr einen geändert habt) |
 | `backup\` | nur falls bei der Installation eine sehr alte Version verschoben wurde |
 
-Die **.xlsx**-Dateien sind zum Lesen und Bewerten gedacht. Jede Zeile ist eine Antwort:
+**Datei eines Testlaufs** (`runs\run_…_<KI-Modell>.xlsx`): drei Spalten *id*, *question*, *answer*, eine Zeile pro Antwort in der Reihenfolge der CSV. Bei mehreren Repetitions steht dieselbe ID mehrmals untereinander. Antworten markieren und in eure Bewertungstabelle kopieren.
 
-- Vorne stehen die wichtigen Spalten: Testlauf, Testfall, Kategorie, Frage, Referenzantwort, Antwort, Bewertung, Modellversion, Erfolg, Dauer, **verbrauchte Tokens** (Eingabe, Antwort, Denken, gesamt) und erfundene IDs.
+**`answers_log.xlsx`** (Gesamtprotokoll für die Nachvollziehbarkeit):
+
+- Vorne stehen die wichtigen Spalten: Testlauf, Testfall, Wiederholung, Frage, Antwort, Modellversion, Erfolg, Dauer, **verbrauchte Tokens** (Eingabe, Antwort, Denken, gesamt) und erfundene IDs.
 - Die Kopfzeile bleibt beim Scrollen stehen, jede Spalte hat einen Filter (Pfeil in der Kopfzeile).
-- **rating** und **rating_notes** (gelb) sind für eure Bewertung. In *rating* gibt es eine Auswahlliste (*correct, partial, wrong, hallucinated, correctly_refused*), eigene Werte sind auch erlaubt.
 - Lange Antworten sind gekürzt sichtbar. Ganzer Text: Zelle anklicken und oben in der Bearbeitungsleiste lesen oder die Zeile größer ziehen. Markdown-Zeichen wie `**` sind entfernt, der Originaltext steht in der CSV.
 - Technische Spalten (Tokens, Prüfsummen, Einstellungen …) sind eingeklappt. Mit dem **+** über der Spalte *ids_unknown* klappt man sie auf.
 - Das zweite Blatt **Columns** erklärt jede Spalte.
@@ -415,8 +416,8 @@ Die **.xlsx**-Dateien sind zum Lesen und Bewerten gedacht. Jede Zeile ist eine A
 
 Tipps:
 
-- **Bewerten in der Datei des Testlaufs** (`runs\run_….xlsx`). Sie wird nur während des Laufs geschrieben und danach nicht mehr verändert.
-- **`answers_log.xlsx` nicht zum Bewerten nutzen.** Sie wird nach jeder Antwort neu erzeugt, Einträge darin gehen verloren. Wer dort bewerten will: *Datei → Speichern unter* mit neuem Namen.
+- Die Datei des Testlaufs wird nur während des Laufs geschrieben und danach nicht mehr verändert.
+- **In `answers_log.xlsx` nichts eintragen.** Sie wird nach jeder Antwort neu erzeugt, Einträge darin gehen verloren.
 - Ist eine `.xlsx` gerade in Excel offen, kann das Plugin sie nicht aktualisieren und meldet das im Chat. Nach dem Schließen wird sie beim nächsten Mal (oder über **Open results**) nachgezogen.
 - Alle Spalten sind in [`evaluation/README.md`](evaluation/README.md) erklärt.
 

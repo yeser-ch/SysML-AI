@@ -1,17 +1,19 @@
 # Evaluation mit dem Plugin
 
 ## 1. Testfälle anlegen
-Vorlage: `testcases_template.csv` (in Excel öffnen, Trennzeichen `;`). Die Beispiel-Fragen beziehen sich auf ein ausgedachtes Roboter-Modell – bitte durch Fragen zu **eurem** Testmodell ersetzen.
+Vorlage: `testcases_template.csv` (in Excel öffnen, Trennzeichen `;` oder `,`). Die Beispiel-Fragen beziehen sich auf ein ausgedachtes Roboter-Modell – bitte durch Fragen zu **eurem** Testmodell ersetzen.
+
+Die Datei braucht nur **zwei Spalten**:
 
 | Spalte | Pflicht | Inhalt |
 |---|---|---|
-| `test_id` | nein | z. B. `A-01` (fehlt sie, wird `T01`, `T02` … vergeben) |
-| `category` | nein | `A` Retrieval, `B` Structure, `C` Semantics, `D` Uncertainty |
+| `id` | nein | z. B. `A-01` (fehlt sie, wird `T01`, `T02` … vergeben) |
 | `question` | **ja** | die Frage, genau so wie sie an die KI geht |
-| `expected_answer` | empfohlen | Referenzantwort (Ground Truth) |
-| `notes` | nein | z. B. warum die Frage gestellt wird |
 
-Deutsche Spaltennamen (`id`, `kategorie`, `frage`, `erwartete_antwort`) gehen auch. Zeilen mit `#` am Anfang der ID werden übersprungen.
+- `test_id`, `frage` usw. als Spaltenname gehen auch. Weitere Spalten (z. B. aus älteren Vorlagen) werden ignoriert.
+- **Ohne Kopfzeile** gilt: 1. Spalte = ID, 2. Spalte = Frage. Hat die Datei nur eine Spalte, ist das die Frage.
+- Zeilen mit `#` am Anfang der ID werden übersprungen.
+- Referenzantworten (Ground Truth), Kategorie und Bewertung gehören **nicht** in diese Datei, sondern in eure eigene Bewertungstabelle.
 
 ## 2. Testlauf starten
 „Ask AI…“ → Einstellungen wählen → **Export model** → **Run test suite…** → CSV auswählen.
@@ -28,9 +30,9 @@ Ordner `Dokumente/SysML-AI-QA/` (Button „Open results“):
 
 | Datei | Inhalt |
 |---|---|
-| `runs/run_<datum-zeit>.xlsx` | ein Testlauf, formatiert für Excel – **diese Datei bewerten** |
-| `answers_log.xlsx` | alles, auch Chat-Fragen (`run_id = chat`), formatiert – wird nach jeder Antwort neu erzeugt |
-| `runs/run_<datum-zeit>.csv`, `answers_log.csv` | dieselben Daten als Rohdaten (Quelle für die .xlsx, für Auswertungen mit Python/R) |
+| `runs/run_<datum-zeit>_<ki-modell>.xlsx` | ein Testlauf, **eine Datei pro KI-Modell**, nur die Spalten `id`, `question`, `answer` – zum Herauskopieren in eure Bewertungstabelle |
+| `answers_log.xlsx` | alles, auch Chat-Fragen (`run_id = chat`), mit dem kompletten Versuchsaufbau (Einstellungen, Tokens, Prüfsummen) – wird nach jeder Antwort neu erzeugt |
+| `runs/….csv`, `answers_log.csv` | dieselben Daten als Rohdaten (Quelle für die .xlsx, für Auswertungen mit Python/R). In der CSV steht die Antwort im Original mit Markdown, in der .xlsx ohne `**` usw. |
 | `archive/prompts/<sha>.md` | System-Prompt im Wortlaut, Dateiname = `system_prompt_sha` |
 | `archive/exports/<sha>.json` / `.sysml` | Modell-Export genau wie gesendet (SysML v1 JSON bzw. SysML v2 Text), Dateiname = `export_sha` |
 
@@ -58,13 +60,13 @@ Die `.xlsx` hat zusätzlich das Blatt **Tokens** mit Summen je antwortendem Mode
 
 Alle Spalten mit Erklärung stehen im Blatt **Columns** jeder `.xlsx`. Formate und Aufbau einer Anfrage: [`docs/EXPORTFORMATE.md`](../docs/EXPORTFORMATE.md).
 
-**Bewertung:** Die Spalten `rating` und `rating_notes` sind leer – dort tragt ihr eure Bewertung ein. Das Schema legt ihr selbst fest (z. B. `correct / partial / wrong / hallucinated / correctly_refused`). Es sollte vor dem ersten Lauf feststehen und von zwei Personen unabhängig angewendet werden.
+**Bewertung:** findet in eurer eigenen Excel-Tabelle statt. Antworten aus `runs/run_…_<ki-modell>.xlsx` dort einfügen; die Spalte `id` ist der Schlüssel zu Referenzantwort und Kategorie. Bei **Repetitions** > 1 steht dieselbe ID mehrmals untereinander (1., 2., 3. Wiederholung). Das Bewertungsschema sollte vor dem ersten Lauf feststehen und von zwei Personen unabhängig angewendet werden. Wer eine Antwort später zurückverfolgen muss (Modellversion, Tokens, Prüfsummen): `answers_log.xlsx`, Spalten `run_id` und `test_id`.
 
 ### Bearbeiten und Löschen
 Alles sind normale Dateien – ihr dürft sie bearbeiten und löschen:
 - **Testfälle** (eure CSV): beliebig ändern, Zeilen löschen/hinzufügen. Das Plugin liest sie bei jedem Start eines Testlaufs neu.
 - **Ergebnisdateien**: Das Plugin hängt nur Zeilen an und liest sie nie zurück. Zeilen oder ganze Dateien löschen ist kein Problem.
-- **Empfehlung zum Bewerten:** in `runs/run_….xlsx` bewerten (Spalte `rating` hat eine Auswahlliste). Diese Datei wird nach dem Testlauf nicht mehr verändert. Die CSV bleibt als unveränderte Rohdaten erhalten. `answers_log.xlsx` wird bei jeder Antwort neu erzeugt – dort nicht bewerten.
+- `runs/run_….xlsx` wird nach dem Testlauf nicht mehr verändert. `answers_log.xlsx` wird bei jeder Antwort neu erzeugt – dort nichts eintragen.
 - Ist eine Ergebnisdatei gerade in Excel geöffnet, kann das Plugin nicht hineinschreiben (Windows sperrt sie). Dann landet die Zeile in `…_while-open.csv` und im Chat erscheint ein Hinweis.
 - Die Kopfzeile nicht umbenennen – sonst legt das Plugin eine neue Datei an und benennt die alte in `…_old_….csv` um.
 - `archive/` nur löschen, wenn ihr die Prüfsummen nicht mehr nachschlagen müsst.

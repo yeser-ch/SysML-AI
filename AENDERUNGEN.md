@@ -2,6 +2,14 @@
 
 Branch: `feature/free-prompt-full-model` (Basis: Stand SoSe 2026, Commit 2606f7d)
 
+## v3.6.0 – Testlauf: nur ID und Frage hochladen, nur ID, Frage und Antwort zurück
+
+Bewertet wird in einer eigenen Excel-Tabelle. Das Plugin liefert deshalb nur noch, was dort hineinkopiert wird.
+
+- **CSV mit den Fragen:** nur noch zwei Spalten, `id;question` (Vorlage angepasst). Ohne Kopfzeile gilt 1. Spalte = ID, 2. Spalte = Frage. Ältere Dateien mit `category`, `expected_answer`, `notes` funktionieren weiter, diese Spalten werden ignoriert.
+- **Ergebnis des Testlaufs:** `runs/run_<datum-zeit>_<ki-modell>.csv` und `.xlsx` mit nur drei Spalten `id;question;answer`, **eine Datei pro KI-Modell** (bisher eine Datei für alle Modelle). Die .xlsx hat nur ein Blatt.
+- **Gesamtprotokoll** `answers_log.csv/.xlsx`: Spalten `category`, `expected_answer`, `rating`, `rating_notes` entfernt. Alle Einstellungen, Tokens und Prüfsummen bleiben für die Nachvollziehbarkeit erhalten. Ein bestehendes Log mit den alten Spalten wird beim ersten Eintrag automatisch in `answers_log_old_<datum>.csv` umbenannt.
+
 ## v3.5.2 – Fenster bleibt vor CATIA, Einstellungen ganz sichtbar, ein SysML-v2-Format
 
 - **Fenster verschwand hinter CATIA:** Seit 3.5.1 ist das Plugin-Fenster ein eigenes Fenster mit Minimieren und Maximieren. Beim Export (und bei jedem Klick in CATIA) holte sich CATIA den Vordergrund, das Plugin lag dahinter und musste über die Taskleiste zurückgeholt werden. Jetzt bleibt es vor CATIA wie ein Dialog, der zu CATIA gehört: Wird CATIA aktiv, kommt das Fenster wieder nach vorn, ohne CATIA den Fokus zu nehmen. Nach dem Export ist es wieder aktiv. Andere Programme verdeckt es nicht; ein selbst minimiertes Fenster bleibt minimiert.

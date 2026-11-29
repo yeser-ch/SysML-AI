@@ -13,29 +13,23 @@ import java.util.Map;
 /**
  * Lädt Testfälle aus einer CSV-Datei (Trennzeichen ";" oder "," – wird automatisch erkannt).
  *
- * Spalten (Kopfzeile, Groß-/Kleinschreibung egal, deutsche Namen gehen auch):
- *   test_id (id)            – z. B. A-01
- *   category (kategorie)    – z. B. A, B, C, D
- *   question (frage)        – PFLICHT
- *   expected_answer (erwartete_antwort, referenzantwort) – Ground Truth für die Bewertung
- *   notes (notizen)         – optional
+ * Es werden nur zwei Spalten gebraucht:
+ *   id (test_id)        – z. B. A-01
+ *   question (frage)    – PFLICHT
+ * Mit Kopfzeile werden die Spalten über ihren Namen gefunden (Groß-/Kleinschreibung egal, deutsche Namen gehen
+ * auch), weitere Spalten werden ignoriert. Ohne Kopfzeile gilt: 1. Spalte = ID, 2. Spalte = Frage
+ * (bei nur einer Spalte: Frage, die ID wird T01, T02 … vergeben).
  * Zeilen ohne Frage oder mit "#" am Anfang der ID werden übersprungen.
  */
 public class TestSuite {
 
     public static class TestCase {
         public final String id;
-        public final String category;
         public final String question;
-        public final String expectedAnswer;
-        public final String notes;
 
-        public TestCase(String id, String category, String question, String expectedAnswer, String notes) {
+        public TestCase(String id, String question) {
             this.id = id;
-            this.category = category;
             this.question = question;
-            this.expectedAnswer = expectedAnswer;
-            this.notes = notes;
         }
     }
 
@@ -49,7 +43,7 @@ public class TestSuite {
 
     public static TestSuite load(File f) throws IOException {
         String text = Files.readString(f.toPath(), StandardCharsets.UTF_8);
-        if (text.startsWith("﻿")) text = text.substring(1);
+        if (text.startsWith("\uFEFF")) text = text.substring(1);
         String firstLine = text.contains("\n") ? text.substring(0, text.indexOf('\n')) : text;
         char delim = count(firstLine, ';') >= count(firstLine, ',') ? ';' : ',';
 
@@ -62,38 +56,28 @@ public class TestSuite {
             String h = normalize(header.get(i));
             col.putIfAbsent(h, i);
         }
-        int qCol = find(col, "question", "frage");
+        int qCol = find(col, "question", "frage", "questions", "fragen");
+        int idCol = find(col, "id", "test_id", "testid", "testfall", "nr", "no");
+        int firstData = 1;
         if (qCol < 0) {
-            throw new IOException("No 'question' column found. Header must contain: test_id;category;question;expected_answer");
+            // Keine erkennbare Kopfzeile: 1. Spalte = ID, 2. Spalte = Frage (eine Spalte = nur Frage)
+            boolean twoCols = header.size() >= 2;
+            idCol = twoCols ? 0 : -1;
+            qCol = twoCols ? 1 : 0;
+            firstData = 0;
         }
-        int idCol = find(col, "test_id", "id", "testid", "testfall");
-        int catCol = find(col, "category", "kategorie", "cat");
-        int expCol = find(col, "expected_answer", "expected", "erwartete_antwort", "referenzantwort", "ground_truth");
-        int notesCol = find(col, "notes", "notizen", "note", "bemerkung");
 
         List<TestCase> cases = new ArrayList<>();
-        for (int r = 1; r < rows.size(); r++) {
+        for (int r = firstData; r < rows.size(); r++) {
             List<String> row = rows.get(r);
             String q = get(row, qCol);
             String id = get(row, idCol);
             if (q.isBlank() || id.startsWith("#")) continue;
             if (id.isBlank()) id = "T" + String.format("%02d", cases.size() + 1);
-            cases.add(new TestCase(id, get(row, catCol), q, get(row, expCol), get(row, notesCol)));
+            cases.add(new TestCase(id, q));
         }
-        if (cases.isEmpty()) throw new IOException("No test cases with a question found.");
+        if (cases.isEmpty()) throw new IOException("No questions found. Expected columns: id;question");
         return new TestSuite(f, cases);
-    }
-
-    /** Zusammenfassung wie "A×5, B×3, C×4, D×2". */
-    public String categorySummary() {
-        Map<String, Integer> m = new LinkedHashMap<>();
-        for (TestCase c : cases) m.merge(c.category.isBlank() ? "?" : c.category, 1, Integer::sum);
-        StringBuilder sb = new StringBuilder();
-        for (Map.Entry<String, Integer> e : m.entrySet()) {
-            if (sb.length() > 0) sb.append(", ");
-            sb.append(e.getKey()).append("×").append(e.getValue());
-        }
-        return sb.toString();
     }
 
     private static String normalize(String h) {

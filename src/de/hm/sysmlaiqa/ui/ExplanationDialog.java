@@ -475,7 +475,8 @@ public class ExplanationDialog extends JFrame {
                 + "The plugin then checks whether these ids exist in the model. Changes the prompt – keep it constant within an experiment.");
         requireIdsBox.addActionListener(e -> saveSettings());
         suiteBtn = new JButton("Run test suite…");
-        suiteBtn.setToolTipText("<html>Load a CSV with test cases (test_id;category;question;expected_answer) and run all of them automatically.<br>"
+        suiteBtn.setToolTipText("<html>Load a CSV with two columns (id;question) and ask all questions automatically.<br>"
+                + "Result per AI model: runs\\run_&lt;date-time&gt;_&lt;model&gt;.xlsx with id, question, answer.<br>"
                 + "If the model has not been exported yet, the plugin offers to export it first.</html>");
         suiteBtn.addActionListener(e -> {
             if (suiteRunning) stopTestSuite();
@@ -1423,8 +1424,8 @@ public class ExplanationDialog extends JFrame {
         c.anchor = GridBagConstraints.WEST;
         c.fill = GridBagConstraints.HORIZONTAL;
         c.gridx = 0; c.gridy = 0; c.gridwidth = 2;
-        form.add(new JLabel("<html><b>" + suite.cases.size() + " test cases</b> loaded (" + escapeHtml(suite.categorySummary())
-                + ")<br>File: " + escapeHtml(file.getName()) + "</html>"), c);
+        form.add(new JLabel("<html><b>" + suite.cases.size() + " questions</b> loaded<br>File: "
+                + escapeHtml(file.getName()) + "</html>"), c);
         c.gridy = 1; c.gridwidth = 1;
         form.add(new JLabel("Models:"), c);
         c.gridx = 1;
@@ -1479,7 +1480,6 @@ public class ExplanationDialog extends JFrame {
 
     private void runTestSuite(TestSuite suite, List<String> models, AskSettings base, int pauseSec, int total) {
         final String runId = EvaluationLog.newRunId();
-        final File runFile = EvaluationLog.newRunFile(runId);
         final ModelExport ex = export;
 
         busy = true;
@@ -1489,7 +1489,8 @@ public class ExplanationDialog extends JFrame {
         updateControls();
         addMessage("System", "<b>Test run " + runId + " started</b>: " + suite.cases.size() + " cases × "
                 + models.size() + " model(s) × " + base.repetitions + " repetition(s) = " + total + " requests.<br>"
-                + "Results: " + escapeHtml(runFile.getAbsolutePath()));
+                + "Results (one file per AI model): " + escapeHtml(EvaluationLog.newRunFile(runId, null).getParent()
+                + java.io.File.separator + "run_" + runId + "_<model>.xlsx"));
 
         new SwingWorker<int[], String>() {
             @Override
@@ -1499,6 +1500,7 @@ public class ExplanationDialog extends JFrame {
                 for (String model : models) {
                     AskSettings s = base.copy();
                     s.model = model;
+                    final File runFile = EvaluationLog.newRunFile(runId, model);
                     s.freshChat = true;      // Testfälle immer unabhängig
                     s.allowFallback = false; // keine vermischten Modelle im Testlauf
                     s.max429WaitSec = 120;   // im Testlauf geduldiger auf Rate-Limits warten
@@ -1566,8 +1568,8 @@ public class ExplanationDialog extends JFrame {
                     int[] res = get();
                     addMessage("System", "<b>Test run " + runId + (cancelRequested ? " stopped" : " finished") + "</b>: "
                             + res[0] + "/" + total + " requests, " + res[1] + " successful, "
-                            + res[2] + " answer(s) with unknown IDs.<br>Open the results file to rate the answers "
-                            + "(columns <i>rating</i> and <i>rating_notes</i>).");
+                            + res[2] + " answer(s) with unknown IDs.<br>Answers (id, question, answer): <b>Open results</b> → folder "
+                            + "<i>runs</i>, file <i>run_" + runId + "_&lt;model&gt;.xlsx</i>.");
                 } catch (Exception e) {
                     Throwable cause = e.getCause() != null ? e.getCause() : e;
                     addMessage("System", "⚠ Test run aborted: " + escapeHtml(String.valueOf(cause.getMessage())));
@@ -1581,7 +1583,6 @@ public class ExplanationDialog extends JFrame {
     private String progressLine(int done, int total, String model, TestSuite.TestCase tc, int rep, int reps, EvaluationRecord r) {
         StringBuilder sb = new StringBuilder();
         sb.append(done).append("/").append(total).append(" · ").append(escapeHtml(tc.id));
-        if (!tc.category.isBlank()) sb.append(" [").append(escapeHtml(tc.category)).append("]");
         if (reps > 1) sb.append(" · rep ").append(rep).append("/").append(reps);
         sb.append(" · ").append(modelLabel(model, r.answer)).append(" · ");
         if (r.answer.success) {
