@@ -355,7 +355,7 @@ So geht's:
 
 Für Messungen werden Fragen nicht einzeln getippt, sondern als Liste in einer CSV-Datei vorbereitet und automatisch abgearbeitet.
 
-1. **Fragen anlegen:** Vorlage [`evaluation/testcases_template.csv`](evaluation/testcases_template.csv) in Excel öffnen. Sie hat nur zwei Spalten: **id** (z. B. `A-01`) und **question**. Referenzantworten und Bewertung gehören in eure eigene Bewertungstabelle. Details: [`evaluation/README.md`](evaluation/README.md).
+1. **Fragen anlegen:** Vorlage [`evaluation/testcases_template.csv`](evaluation/testcases_template.csv) in Excel öffnen. Sie hat nur zwei Spalten: **id** (z. B. `A-01`) und **question**. Referenzantworten und Bewertung gehören in eure eigene Bewertungstabelle. Ohne Kopfzeile gilt: 1. Spalte = ID, 2. Spalte = Frage. Ältere Dateien mit weiteren Spalten (z. B. `category`, `expected_answer`) funktionieren weiter, diese Spalten werden ignoriert. Details: [`evaluation/README.md`](evaluation/README.md).
 2. Im Plugin die Einstellungen wählen (Modell, Context, Format, Temperatur, Thinking, Repetitions …). Der Testlauf nutzt genau diese Einstellungen und den aktuellen System-Prompt.
 3. **Run test suite…** klicken und die CSV-Datei auswählen. Ist das Modell noch nicht exportiert (oder der Context seit dem Export geändert), fragt das Plugin zuerst *Export now … and then choose the test cases?*. Mit **Yes** exportiert es und öffnet danach die Dateiauswahl.
 
@@ -400,7 +400,7 @@ Im Testlauf gilt immer: jede Frage in einem neuen Chat, kein Fallback-Modell. Be
 | `prompts\` | eure im Fenster geänderten System-Prompts (nur wenn ihr einen geändert habt) |
 | `backup\` | nur falls bei der Installation eine sehr alte Version verschoben wurde |
 
-**Datei eines Testlaufs** (`runs\run_…_<KI-Modell>.xlsx`): drei Spalten *id*, *question*, *answer*, eine Zeile pro Antwort in der Reihenfolge der CSV. Bei mehreren Repetitions steht dieselbe ID mehrmals untereinander. Antworten markieren und in eure Bewertungstabelle kopieren.
+**Datei eines Testlaufs** (`runs\run_…_<KI-Modell>.xlsx`): drei Spalten *id*, *question*, *answer*, eine Zeile pro Antwort in der Reihenfolge der CSV. Bei mehreren Repetitions steht dieselbe ID mehrmals untereinander. Markdown-Zeichen wie `**` sind entfernt (in der CSV daneben steht der Originaltext). Antworten markieren und in eure Bewertungstabelle kopieren.
 
 **`answers_log.xlsx`** (Gesamtprotokoll für die Nachvollziehbarkeit):
 
@@ -418,6 +418,7 @@ Tipps:
 
 - Die Datei des Testlaufs wird nur während des Laufs geschrieben und danach nicht mehr verändert.
 - **In `answers_log.xlsx` nichts eintragen.** Sie wird nach jeder Antwort neu erzeugt, Einträge darin gehen verloren.
+- Seit Version 3.6.0 hat `answers_log` keine Spalten mehr für Kategorie, Referenzantwort und Bewertung. Ein älteres Log wird beim ersten neuen Eintrag automatisch in `answers_log_old_<Datum-Uhrzeit>.csv` umbenannt, es geht nichts verloren.
 - Ist eine `.xlsx` gerade in Excel offen, kann das Plugin sie nicht aktualisieren und meldet das im Chat. Nach dem Schließen wird sie beim nächsten Mal (oder über **Open results**) nachgezogen.
 - Alle Spalten sind in [`evaluation/README.md`](evaluation/README.md) erklärt.
 

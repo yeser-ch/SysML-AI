@@ -65,7 +65,7 @@ Bewertet wird in einer eigenen Excel-Tabelle. Das Plugin liefert deshalb nur noc
 - Neue Spalten: `total_tokens` (insgesamt verbrauchte Tokens laut Google), `tool_tokens` (Google-Suche) sowie die bisher fehlenden Einstellungen `allow_fallback`, `upload_once`, `mention_focus`, `repetitions_set`, `pause_s`, `relation_depth`, `neighbour_depth`.
 - Excel: Token-Spalten (Eingabe, Antwort, Denken, gesamt) sind vorne sichtbar; neues Blatt **Tokens** mit Summen je Modell und insgesamt. Unbekannte Werte sind leer statt `-1`.
 - Im Chat steht hinter jeder Antwort zusätzlich die Gesamtzahl der Tokens.
-- Ein vorhandenes `answers_log.csv` mit den alten Spalten wird wieder zu `answers_log_old_<Datum>.csv` umbenannt (plus `.xlsx`).
+- Ein vorhandenes `answers_log.csv` mit den alten Spalten wird wieder zu `answers_log_old_<Datum-Uhrzeit>.csv` umbenannt (plus `.xlsx`).
 
 ## v3.3 – Umsetzung des Lastenhefts V0.1
 
@@ -93,7 +93,7 @@ Zuordnung jeder Anforderung zur Umsetzung: [`docs/LASTENHEFT_ABDECKUNG.md`](docs
 
 - Die Auswahl **Answer style (Basic/Expert)** ist entfernt: Für die Evaluation gibt es nur noch einen System-Prompt. Die Einstellungen sind neu angeordnet (Thinking neben AI model, Repetitions in der Evaluation-Zeile).
 - Eine ältere `prompts/System_Prompt.md` mit dem Platzhalter `{answerStyle}` funktioniert weiter, der Platzhalter wird entfernt.
-- Log: Spalte `detail_level` entfällt. Ein vorhandenes `answers_log.csv` mit den alten Spalten wird beim ersten Eintrag zu `answers_log_old_<Datum>.csv` umbenannt (plus `.xlsx`); es geht nichts verloren.
+- Log: Spalte `detail_level` entfällt. Ein vorhandenes `answers_log.csv` mit den alten Spalten wird beim ersten Eintrag zu `answers_log_old_<Datum-Uhrzeit>.csv` umbenannt (plus `.xlsx`); es geht nichts verloren.
 - Der System-Prompt ist dadurch ein anderer (neue `system_prompt_sha`) – Ergebnisse vor und nach v3.2 nicht direkt vergleichen.
 - Das Bild `docs/images/settings-numbered.png` im Handbuch zeigt noch den alten Stand.
 
