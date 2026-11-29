@@ -154,11 +154,7 @@ public class SysmlAiQaPlugin extends Plugin {
                 + (imported == null ? "" : " – " + imported)
                 + (problems.isEmpty() ? "" : " – problems: " + String.join("; ", problems));
         System.out.println(msg);
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            try {
-                com.nomagic.magicdraw.core.Application.getInstance().getGUILog().log(msg);
-            } catch (Throwable ignored) { }
-        });
+        CatiaLog.log(msg);
     }
 
     /**

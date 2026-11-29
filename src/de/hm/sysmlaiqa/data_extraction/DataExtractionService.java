@@ -3,6 +3,7 @@ package de.hm.sysmlaiqa.data_extraction;
 import com.nomagic.magicdraw.core.Application;
 import com.nomagic.magicdraw.core.Project;
 import com.nomagic.magicdraw.core.GUILog;
+import de.hm.sysmlaiqa.core.CatiaLog;
 import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.Element;
 import com.nomagic.magicdraw.plugins.Plugin;
 import com.nomagic.magicdraw.plugins.PluginDescriptor;
@@ -79,18 +80,19 @@ public class DataExtractionService {
      */
     public static File exportModel(Project currentProject, Element focusElement, Scope scope,
                                    java.util.List<Element> roots, int relationDepth, int siblingDepth) {
+        // Meldungen gehen über CatiaLog: ohne das Meldungsfenster zu öffnen (sonst schiebt sich CATIA vor das Plugin-Fenster)
         GUILog log = Application.getInstance().getGUILog();
 
         if (currentProject == null) {
-            log.log("[DataExtractionService] Error: no active project.");
+            CatiaLog.log("[DataExtractionService] Error: no active project.");
             return null;
         }
         if (scope == Scope.FOCUS_NEIGHBOURHOOD && focusElement == null) {
-            log.log("[DataExtractionService] No element selected - exporting the whole model instead.");
+            CatiaLog.log("[DataExtractionService] No element selected - exporting the whole model instead.");
             scope = Scope.FULL_MODEL;
         }
         if (scope == Scope.SELECTION && (roots == null || roots.isEmpty())) {
-            log.log("[DataExtractionService] Nothing selected - exporting the whole model instead.");
+            CatiaLog.log("[DataExtractionService] Nothing selected - exporting the whole model instead.");
             scope = Scope.FULL_MODEL;
         }
 
@@ -98,11 +100,11 @@ public class DataExtractionService {
             File baseDir = getBaseDirectory(currentProject);
             boolean full = scope != Scope.FOCUS_NEIGHBOURHOOD;   // SELECTION nutzt das Flat-Template mit Startelementen
             String selectedTemplate = full ? TEMPLATE_NAME_FULL : TEMPLATE_NAME_PARTIAL;
-            log.log("[DataExtractionService] Starting JSON export (" + scope + ", Template " + selectedTemplate + ")");
+            CatiaLog.log("[DataExtractionService] Starting JSON export (" + scope + ", Template " + selectedTemplate + ")");
 
             File templateFile = new File(baseDir, DATA_EXTRACTION_DIR + File.separator + selectedTemplate);
             if (!templateFile.exists()) {
-                log.log("[DataExtractionService] Error: template not found: " + templateFile.getAbsolutePath());
+                CatiaLog.log("[DataExtractionService] Error: template not found: " + templateFile.getAbsolutePath());
                 return null;
             }
 
@@ -110,7 +112,7 @@ public class DataExtractionService {
             // Der Plugin-Ordner liegt oft unter C:\Program Files und ist ohne Administratorrechte schreibgeschützt.
             File targetDir = getExportDirectory();
             if (!targetDir.exists() && !targetDir.mkdirs()) {
-                log.log("[DataExtractionService] Error: could not create folder: " + targetDir.getAbsolutePath());
+                CatiaLog.log("[DataExtractionService] Error: could not create folder: " + targetDir.getAbsolutePath());
                 return null;
             }
 
@@ -126,17 +128,17 @@ public class DataExtractionService {
 
                 if (scope == Scope.FULL_MODEL) {
                     // Kein "element" im Kontext -> das Flat-Template läuft über das gesamte Primärmodell.
-                    log.log("[DataExtractionService] Scope: whole model");
+                    CatiaLog.log("[DataExtractionService] Scope: whole model");
                 } else if (scope == Scope.SELECTION) {
                     java.util.List<Element> top = topLevelRoots(roots);
                     engine.addContext("roots", top);
-                    log.log("[DataExtractionService] Scope: " + top.size() + " selected package(s)/element(s)");
+                    CatiaLog.log("[DataExtractionService] Scope: " + top.size() + " selected package(s)/element(s)");
                 } else {
                     engine.addContext("centerElement", focusElement);
                     engine.addContext("maxDependencyDepth", Math.max(0, relationDepth));
                     engine.addContext("maxSiblingDepth", Math.max(0, siblingDepth));
                     engine.addContext("maxSiblingOwnedDepth", 0);
-                    log.log("[DataExtractionService] Scope: surroundings of " + focusElement.getHumanName());
+                    CatiaLog.log("[DataExtractionService] Scope: surroundings of " + focusElement.getHumanName());
                 }
 
                 Template template = engine.createTemplate(templateFile, outputFile);
@@ -144,7 +146,7 @@ public class DataExtractionService {
                 engine.setProperty("output.encoding", "UTF-8");
                 engine.evaluate(template);
 
-                log.log("[DataExtractionService] Done: " + outputFile.getAbsolutePath()
+                CatiaLog.log("[DataExtractionService] Done: " + outputFile.getAbsolutePath()
                         + " (" + String.format("%.2f", outputFile.length() / 1024.0) + " KB)");
             } finally {
                 engine.destroy();
@@ -152,7 +154,7 @@ public class DataExtractionService {
             return outputFile;
 
         } catch (Exception e) {
-            log.log("[DataExtractionService] Export error: " + e.getMessage());
+            CatiaLog.log("[DataExtractionService] Export error: " + e.getMessage());
             e.printStackTrace();
             return null;
         }
@@ -246,7 +248,7 @@ public class DataExtractionService {
         public String log(Object message) {
             if (message != null) {
                 String msg = "[VELOCITY_DEBUG] " + message.toString();
-                log.log(msg);
+                CatiaLog.log(msg);
                 return "";  // Velocity erwartet Rückgabewert, gibt aber nichts aus
             }
             return "";
@@ -259,7 +261,7 @@ public class DataExtractionService {
         public Object logAndReturn(String label, Object value) {
             if (value != null) {
                 String msg = "[VELOCITY_DEBUG] " + label + ": " + value.toString();
-                log.log(msg);
+                CatiaLog.log(msg);
             }
             return value;
         }
@@ -269,7 +271,7 @@ public class DataExtractionService {
          */
         public int logSize(String label, java.util.Collection<?> collection) {
             int size = collection != null ? collection.size() : 0;
-            log.log("[VELOCITY_DEBUG] " + label + " size: " + size);
+            CatiaLog.log("[VELOCITY_DEBUG] " + label + " size: " + size);
             return size;
         }
     }

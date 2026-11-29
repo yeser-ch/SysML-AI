@@ -224,13 +224,48 @@ public class ExplanationDialog extends JFrame {
     private void keepAboveCatia() {
         Frame catia = catiaMainFrame();
         if (catia == null) return;
-        catiaFocusListener = new java.awt.event.WindowAdapter() {
+        java.awt.event.WindowAdapter l = new java.awt.event.WindowAdapter() {
             @Override
             public void windowGainedFocus(java.awt.event.WindowEvent e) {
-                SwingUtilities.invokeLater(() -> bringToFront(false));
+                SwingUtilities.invokeLater(() -> raiseSoon(false));
+            }
+
+            @Override
+            public void windowActivated(java.awt.event.WindowEvent e) {
+                SwingUtilities.invokeLater(() -> raiseSoon(false));
             }
         };
-        catia.addWindowFocusListener(catiaFocusListener);
+        catiaFocusListener = l;
+        catiaWindowListener = l;
+        catia.addWindowFocusListener(l);
+        catia.addWindowListener(l);
+    }
+
+    private java.awt.event.WindowListener catiaWindowListener;
+
+    /**
+     * Wie bringToFront, aber mit kurzen Wiederholungen: CATIA holt sich nach einem Export oder einem Dialog oft
+     * noch einmal etwas später nach vorn, ohne dass ein neues Fokus-Ereignis kommt. Die Wiederholungen heben das
+     * Fenster nur an, solange das CATIA-Hauptfenster aktiv ist und kein Menü offen ist – CATIA-Dialoge
+     * (z. B. Export, Fortschritt) und Kontextmenüs werden also nicht verdeckt, und CATIA behält den Fokus.
+     */
+    private void raiseSoon(boolean focus) {
+        if (focus) bringToFront(true);
+        else if (catiaMainIsActive()) bringToFront(false);
+        for (int delay : new int[]{150, 500, 1200}) {
+            javax.swing.Timer t = new javax.swing.Timer(delay, e -> {
+                if (catiaMainIsActive()) bringToFront(false);
+            });
+            t.setRepeats(false);
+            t.start();
+        }
+    }
+
+    /** Ist gerade das CATIA-Hauptfenster aktiv (kein CATIA-Dialog, kein anderes Programm) und kein Menü offen? */
+    private static boolean catiaMainIsActive() {
+        Frame catia = catiaMainFrame();
+        Window active = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+        return catia != null && active == catia && MenuSelectionManager.defaultManager().getSelectedPath().length == 0;
     }
 
     /** Fenster nach vorn holen; mit focus=false behält das gerade aktive Fenster (CATIA) den Fokus. */
@@ -247,6 +282,7 @@ public class ExplanationDialog extends JFrame {
     public void dispose() {
         Frame catia = catiaMainFrame();
         if (catia != null && catiaFocusListener != null) catia.removeWindowFocusListener(catiaFocusListener);
+        if (catia != null && catiaWindowListener != null) catia.removeWindowListener(catiaWindowListener);
         apiService.setStatusListener(null);
         if (getExtendedState() == Frame.NORMAL) {   // maximiert/minimiert: letzte normale Größe behalten
             Rectangle b = getBounds();
@@ -1141,7 +1177,7 @@ public class ExplanationDialog extends JFrame {
                     addMessage("System", "Critical error during export: " + escapeHtml(String.valueOf(cause.getMessage())));
                 }
                 updateControls();
-                bringToFront(true);   // CATIA holt sich beim Export den Fokus – danach hier weiterarbeiten
+                raiseSoon(true);   // CATIA holt sich beim Export den Fokus – danach hier weiterarbeiten
             }
         }.execute();
     }
@@ -1491,6 +1527,7 @@ public class ExplanationDialog extends JFrame {
 
         busy = true;
         suiteRunning = true;
+        raiseSoon(true);   // nach Dateiauswahl und Rückfragen wieder hier weiterarbeiten
         cancelRequested = false;
         apiService.resetCancel();
         updateControls();
@@ -1755,7 +1792,7 @@ public class ExplanationDialog extends JFrame {
 
     private static void logInfo(String msg) {
         try {
-            Application.getInstance().getGUILog().log(SysmlAiQaPlugin.LOG_PREFIX + msg);
+            de.hm.sysmlaiqa.core.CatiaLog.log(SysmlAiQaPlugin.LOG_PREFIX + msg);
         } catch (Throwable ignored) { }
     }
 

@@ -2,6 +2,12 @@
 
 Branch: `feature/free-prompt-full-model` (Basis: Stand SoSe 2026, Commit 2606f7d)
 
+## v3.6.1 – Plugin-Fenster verschwindet nicht mehr hinter CATIA (Export, Testlauf)
+
+- **Ursache:** Das Plugin schrieb seine Statusmeldungen mit `GUILog.log(…)` in CATIAs Meldungsfenster. Diese Variante öffnet das Meldungsfenster bei jeder Meldung, dabei wird das CATIA-Hauptfenster aktiv und schiebt sich vor das Plugin-Fenster. Beim Export und im Testlauf kommen viele Meldungen (Export-Schritte, Senden, Warten bei Limits …).
+- **Lösung:** Alle Meldungen laufen über die neue Klasse `core/CatiaLog`. Sie schreibt mit `log(text, false)` ins Meldungsfenster, also **ohne es zu öffnen**. Die Meldungen stehen weiterhin dort. Bietet eine CATIA-Version diese Variante nicht an, wird wie bisher `log(text)` benutzt.
+- **Zusätzlich:** Wird das CATIA-Hauptfenster aktiv, holt sich das Plugin-Fenster jetzt auch kurz danach noch einmal nach vorn (nach 0,15 / 0,5 / 1,2 s), weil CATIA sich nach einem Export oft verzögert nach vorn holt. Das passiert nur, solange das CATIA-Hauptfenster aktiv ist und kein Menü offen ist: CATIA-Dialoge (Export, Fortschritt) und Kontextmenüs werden nicht verdeckt, CATIA behält den Fokus. Beim Start eines Testlaufs wird das Plugin-Fenster wieder aktiv.
+
 ## v3.6.0 – Testlauf: nur ID und Frage hochladen, nur ID, Frage und Antwort zurück
 
 Bewertet wird in einer eigenen Excel-Tabelle. Das Plugin liefert deshalb nur noch, was dort hineinkopiert wird.
