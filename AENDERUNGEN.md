@@ -9,6 +9,8 @@ Bewertet wird in einer eigenen Excel-Tabelle. Das Plugin liefert deshalb nur noc
 - **CSV mit den Fragen:** nur noch zwei Spalten, `id;question` (Vorlage angepasst). Ohne Kopfzeile gilt 1. Spalte = ID, 2. Spalte = Frage. Ältere Dateien mit `category`, `expected_answer`, `notes` funktionieren weiter, diese Spalten werden ignoriert.
 - **Ergebnis des Testlaufs:** `runs/run_<datum-zeit>_<ki-modell>.csv` und `.xlsx` mit nur drei Spalten `id;question;answer`, **eine Datei pro KI-Modell** (bisher eine Datei für alle Modelle). Die .xlsx hat nur ein Blatt.
 - **Gesamtprotokoll** `answers_log.csv/.xlsx`: Spalten `category`, `expected_answer`, `rating`, `rating_notes` entfernt. Alle Einstellungen, Tokens und Prüfsummen bleiben für die Nachvollziehbarkeit erhalten. Ein bestehendes Log mit den alten Spalten wird beim ersten Eintrag automatisch in `answers_log_old_<datum>.csv` umbenannt.
+- **Bestätigungsdialog** nennt jetzt die Anzahl der Fragen (ohne Kategorien) und wohin das Ergebnis geschrieben wird. Er ist eine eigene Methode (`suiteForm`), damit das Handbuch-Bild `test-suite-confirm.png` jetzt ebenfalls von `tools/docs-screenshots` erzeugt wird.
+- Handbuch-Bilder `test-suite-confirm.png`, `test-suite-running.png`, `test-suite-finished.png` neu erzeugt.
 
 ## v3.5.2 – Fenster bleibt vor CATIA, Einstellungen ganz sichtbar, ein SysML-v2-Format
 

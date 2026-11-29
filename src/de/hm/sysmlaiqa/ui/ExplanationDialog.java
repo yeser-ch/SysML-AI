@@ -1414,34 +1414,8 @@ public class ExplanationDialog extends JFrame {
         // Bestätigungsdialog: Modelle, Pause, Aufwand
         AskSettings base = currentSettings();
         JTextField modelsField = new JTextField(base.model, 30);
-        modelsField.setToolTipText("Several models separated by commas, e.g. gemini-3.5-flash, gemini-3.1-flash-lite");
         JSpinner pauseSpinner = new JSpinner(new SpinnerNumberModel(prefs.getInt(SysmlAiQaPlugin.PAUSE_PREF, 0), 0, 600, 5));
-        pauseSpinner.setToolTipText("<html>0 = no fixed pause (recommended). If Google's per-minute limit is hit,<br>"
-                + "the plugin waits exactly as long as Google says (up to 2 min) and retries automatically.</html>");
-        JPanel form = new JPanel(new GridBagLayout());
-        GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(3, 3, 3, 3);
-        c.anchor = GridBagConstraints.WEST;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        c.gridx = 0; c.gridy = 0; c.gridwidth = 2;
-        form.add(new JLabel("<html><b>" + suite.cases.size() + " questions</b> loaded<br>File: "
-                + escapeHtml(file.getName()) + "</html>"), c);
-        c.gridy = 1; c.gridwidth = 1;
-        form.add(new JLabel("Models:"), c);
-        c.gridx = 1;
-        form.add(modelsField, c);
-        c.gridx = 0; c.gridy = 2;
-        form.add(new JLabel("Extra pause between requests (s):"), c);
-        c.gridx = 1;
-        form.add(pauseSpinner, c);
-        c.gridx = 0; c.gridy = 3; c.gridwidth = 2;
-        form.add(new JLabel("<html>Uses the current settings (format: " + export.formatLabel()
-                + ", context, temperature, thinking, max tokens, grounding, ID check).<br>"
-                + "Repetitions per question: <b>" + base.repetitions + "</b> · every question in a new chat.<br>"
-                + (base.cacheModel
-                ? "Model is uploaded once per AI model (~" + String.format("%,d", export.approxTokens()) + " tokens), then only questions are sent."
-                : "Each request sends the model data: ~" + String.format("%,d", export.approxTokens()) + " tokens.")
-                + "<br>Rate limits: the plugin waits automatically when Google asks for it.</html>"), c);
+        JPanel form = suiteForm(suite, file, base, modelsField, pauseSpinner);
 
         int ok = JOptionPane.showConfirmDialog(this, form, "Run test suite", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
@@ -1467,6 +1441,39 @@ public class ExplanationDialog extends JFrame {
             if (go != JOptionPane.YES_OPTION) return;
         }
         runTestSuite(suite, models, base, pauseSec, total);
+    }
+
+    /** Inhalt des Bestätigungsdialogs vor einem Testlauf (eigene Methode, damit das Handbuch-Bild denselben Dialog zeigt). */
+    JPanel suiteForm(TestSuite suite, File file, AskSettings base, JTextField modelsField, JSpinner pauseSpinner) {
+        modelsField.setToolTipText("Several models separated by commas, e.g. gemini-3.5-flash, gemini-3.1-flash-lite");
+        pauseSpinner.setToolTipText("<html>0 = no fixed pause (recommended). If Google's per-minute limit is hit,<br>"
+                + "the plugin waits exactly as long as Google says (up to 2 min) and retries automatically.</html>");
+        JPanel form = new JPanel(new GridBagLayout());
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(3, 3, 3, 3);
+        c.anchor = GridBagConstraints.WEST;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.gridx = 0; c.gridy = 0; c.gridwidth = 2;
+        form.add(new JLabel("<html><b>" + suite.cases.size() + " questions</b> loaded<br>File: "
+                + escapeHtml(file.getName()) + "</html>"), c);
+        c.gridy = 1; c.gridwidth = 1;
+        form.add(new JLabel("Models:"), c);
+        c.gridx = 1;
+        form.add(modelsField, c);
+        c.gridx = 0; c.gridy = 2;
+        form.add(new JLabel("Extra pause between requests (s):"), c);
+        c.gridx = 1;
+        form.add(pauseSpinner, c);
+        c.gridx = 0; c.gridy = 3; c.gridwidth = 2;
+        form.add(new JLabel("<html>Uses the current settings (format: " + export.formatLabel()
+                + ", context, temperature, thinking, max tokens, grounding, ID check).<br>"
+                + "Repetitions per question: <b>" + base.repetitions + "</b> · every question in a new chat.<br>"
+                + (base.cacheModel
+                ? "Model is uploaded once per AI model (~" + String.format("%,d", export.approxTokens()) + " tokens), then only questions are sent."
+                : "Each request sends the model data: ~" + String.format("%,d", export.approxTokens()) + " tokens.")
+                + "<br>Rate limits: the plugin waits automatically when Google asks for it.<br>"
+                + "Result: one file per AI model in <i>runs</i> with the columns <b>id, question, answer</b>.</html>"), c);
+        return form;
     }
 
     /** Bricht den Testlauf ab: keine weiteren Fragen, die gerade laufende Anfrage wird sofort beendet. */
