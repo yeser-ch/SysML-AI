@@ -2,7 +2,7 @@
 
 Branch: `feature/free-prompt-full-model` (Basis: Stand SoSe 2026, Commit 2606f7d)
 
-## Fix Export: requirement_text und multiplicity (noch ohne Versionsnummer, in CATIA zu testen)
+## v3.6.2 – Export: requirement_text und multiplicity repariert
 
 - **requirement_text enthielt den Namen statt des Textes:** Das Makro `#getCleanText($elem.text)` gab z. B. bei *Vision* `"Vision"` aus statt *Why: We believe …*. Jetzt liest die neue Klasse `DataExtractionService.RequirementTextReader` das Tag **Text** des Requirement-Stereotyps direkt über `StereotypesHelper` und escaped den Text in Java für JSON. Ist kein Text lesbar, wird `""` exportiert, nie ein Ersatzwert. Das Feld steht jetzt bei jedem Requirement (bisher nur, wenn `$elem.text` gesetzt war).
 - **Export war kein gültiges JSON:** Bei Properties, Ports und Value Properties stand in `multiplicity` wörtlich Template-Code (`$!txt.replaceAll(…)`), der Parser brach mit *Invalid \escape* ab. Jetzt werden `lower`/`upper` direkt ausgegeben (`-1` = `*`, wie es `SysmlV2Writer` bereits erwartet).
