@@ -2,6 +2,13 @@
 
 Branch: `feature/free-prompt-full-model` (Basis: Stand SoSe 2026, Commit 2606f7d)
 
+## v3.6.2 – Export: requirement_text und multiplicity repariert
+
+- **requirement_text enthielt den Namen statt des Textes:** Das Makro `#getCleanText($elem.text)` gab z. B. bei *Vision* `"Vision"` aus statt *Why: We believe …*. Jetzt liest die neue Klasse `DataExtractionService.RequirementTextReader` das Tag **Text** des Requirement-Stereotyps direkt über `StereotypesHelper` und escaped den Text in Java für JSON. Ist kein Text lesbar, wird `""` exportiert, nie ein Ersatzwert. Das Feld steht jetzt bei jedem Requirement (bisher nur, wenn `$elem.text` gesetzt war).
+- **Export war kein gültiges JSON:** Bei Properties, Ports und Value Properties stand in `multiplicity` wörtlich Template-Code (`$!txt.replaceAll(…)`), der Parser brach mit *Invalid \escape* ab. Jetzt werden `lower`/`upper` direkt ausgegeben (`-1` = `*`, wie es `SysmlV2Writer` bereits erwartet).
+- Geändert sind nur diese zwei Stellen in `sysml_flat_export.vm` und `sysml_partial_export.vm`. Das Makro `#getCleanText` und alle anderen Felder bleiben unverändert.
+- **Prüfen:** Modell vor und nach dem Update exportieren, dann `python tools/export_vergleich.py export_alt.json export_neu.json`. Erwartet: gültiges JSON, keine Unterschiede außerhalb von `requirement_text`/`multiplicity`, bei *Vision* Status `OK`.
+
 ## v3.6.1 – Plugin-Fenster verschwindet nicht mehr hinter CATIA (Export, Testlauf)
 
 - **Ursache:** Das Plugin schrieb seine Statusmeldungen mit `GUILog.log(…)` in CATIAs Meldungsfenster. Diese Variante öffnet das Meldungsfenster bei jeder Meldung, dabei wird das CATIA-Hauptfenster aktiv und schiebt sich vor das Plugin-Fenster. Beim Export und im Testlauf kommen viele Meldungen (Export-Schritte, Senden, Warten bei Limits …).

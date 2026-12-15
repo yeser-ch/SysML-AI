@@ -450,8 +450,8 @@ $!txt##
 ,"documentation":"#getCleanText($elem.documentation)"##
 ##
 ## --- A. WERTE & TEXTE ---
-#if($t == "Requirement" && $elem.text)##
-,"requirement_text":"#getCleanText($elem.text)"##
+#if($t == "Requirement")##
+,"requirement_text":"$reqUtil.text($elem)"##
 #end##
 ##
 #if($t == "ConstraintBlock" || $t == "ConstraintProperty")##
@@ -490,7 +490,7 @@ $!txt##
 #end##
 ##
 #if($elem.lowerValue || $elem.upperValue)##
-,"multiplicity":{"lower":"#getCleanText($elem.lower)","upper":"#getCleanText($elem.upper)"}##
+,"multiplicity":{"lower":"$!elem.lower","upper":"$!elem.upper"}##
 #end##
 ##
 ## --- C. SCHNITTSTELLEN & FLÜSSE ---
