@@ -30,7 +30,7 @@ Um die Ausleitung wieder so sauber und kompakt wie im manuellen Export zu machen
 
 Die automatische Ausleitung (ca. 700 KB) ist etwas größer als die manuelle (ca. 440 KB), obwohl die Anzahl der Elemente (1096) identisch ist. 
 
-**Grund:** Die automatische Ausleitung schreibt aktuell alle definierten JSON-Keys (z.B. `default_value`, `multiplicity`, `property_type_id`) für **jedes** Element, auch wenn diese leer sind. Der manuelle Export der GUI ist "smarter" und lässt leere Felder bei unpassenden Elementtypen (z.B. multiplicity bei einem Package) komplett weg. Dies wurde bewusst so gelassen, um der KI eine konsistente Datenstruktur zu bieten.
+**Grund:** Die automatische Ausleitung schreibt aktuell alle definierten JSON-Keys (z.B. `default_value`, `multiplicity`, `property_type_id`) für **jedes** Element, auch wenn diese leer sind. Der manuelle Export der GUI ist "smarter" und lässt leere Felder bei unpassenden Elementtypen (z.B. multiplicity bei einem Package) komplett weg. Dies wurde bewusst so gelassen, um der KI eine konsistente Datenstruktur zu bieten. **Seit Export v8.0 (Plugin 3.7.0) nicht mehr:** Leere Felder werden weggelassen, die Werte liest `ExportHelper` in Java (siehe `docs/EXPORTFORMATE.md` §3).
 
 ## Model View vs. Element View
 

@@ -124,7 +124,7 @@ public class DataExtractionService {
             try {
                 engine.addContext("project", currentProject);
                 engine.addContext("stringUtil", new StringCleaner());
-                engine.addContext("reqUtil", new RequirementTextReader());
+                engine.addContext("x", new ExportHelper());   // Werte + JSON-Escaping für die Templates
                 engine.addContext("debugUtil", new DebugLogger(log));
 
                 if (scope == Scope.FULL_MODEL) {
@@ -228,58 +228,6 @@ public class DataExtractionService {
             text = text.replaceAll(" +", " ");
             
             return text.trim();
-        }
-    }
-
-    /**
-     * Liest den Requirement-Text (Tag "Text" des Requirement-Stereotyps) direkt über die API.
-     * Ersetzt im Template #getCleanText($elem.text): Das Makro lieferte den Elementnamen
-     * statt des Textes (z. B. "Vision" statt "Why: We believe ...").
-     * Gibt den Text bereits JSON-sicher escaped zurück. Ist kein Text lesbar, kommt ""
-     * zurück - nie ein Ersatzwert wie der Name.
-     * Verwendung im Template: "$reqUtil.text($elem)"
-     */
-    public static class RequirementTextReader {
-        public String text(Object input) {
-            if (!(input instanceof Element)) {
-                return "";
-            }
-            Element element = (Element) input;
-            try {
-                for (com.nomagic.uml2.ext.magicdraw.mdprofiles.Stereotype st
-                        : com.nomagic.uml2.ext.jmi.helpers.StereotypesHelper.getStereotypes(element)) {
-                    java.util.List<?> values = com.nomagic.uml2.ext.jmi.helpers.StereotypesHelper
-                            .getStereotypePropertyValue(element, st, "Text");
-                    if (values != null && !values.isEmpty() && values.get(0) != null) {
-                        return toJsonString(values.get(0).toString());
-                    }
-                }
-            } catch (Throwable t) {
-                // Export darf an dieser Stelle nie abbrechen: lieber leer als falsch
-            }
-            return "";
-        }
-
-        /** Entfernt HTML-Formatierung und Zeilenumbrüche, escaped für einen JSON-String. */
-        private static String toJsonString(String raw) {
-            String text = raw;
-            if (text.trim().toLowerCase().startsWith("<html")) {
-                text = text.replaceAll("(?s)<[^>]*>", " ")
-                           .replace("&nbsp;", " ").replace("&quot;", "\"")
-                           .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
-            }
-            text = text.replaceAll("\\s+", " ").trim();
-            StringBuilder out = new StringBuilder(text.length() + 16);
-            for (char c : text.toCharArray()) {
-                if (c == '"' || c == '\\') {
-                    out.append('\\').append(c);
-                } else if (c < 0x20) {
-                    out.append(' ');
-                } else {
-                    out.append(c);
-                }
-            }
-            return out.toString();
         }
     }
 

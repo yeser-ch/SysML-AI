@@ -2,7 +2,18 @@
 
 Branch: `feature/free-prompt-full-model` (Basis: Stand SoSe 2026, Commit 2606f7d)
 
-## v3.6.2 – Export: requirement_text und multiplicity repariert
+## v3.7.0 – Export v8.0: fehlerhafte Werte im SysML-v1-Export behoben
+
+- **Ursache:** CATIA startet Velocity im Kompatibilitätsmodus zu Version 1.7. Darin übernahm ein Makro-Argument ohne Wert einen fremden Wert aus dem Kontext. Bis Export v7.4 standen deshalb bei vielen Elementen der eigene Name in `requirement_text`, `default_value`, `direction` und `multiplicity`, die eigene ID in `property_type_id`; `tagged_values` war immer leer, und Makro-Quelltext machte die Datei zu ungültigem JSON.
+- **Lösung:** Die neue Klasse `data_extraction/ExportHelper` (im Template `$x`) liest alle Werte über die CATIA-API und escaped sie für JSON. Beide Templates (`sysml_flat_export.vm`, `sysml_partial_export.vm`) verwenden `$!x…` statt der alten Makros. `requirementText(…)` liest das Tag **Text** des Requirement-Stereotyps und seiner Spezialisierungen (z. B. Extended Requirement).
+- **Leere Felder fehlen jetzt** statt `""`, `{}` oder `[]` zu enthalten. Hinweis dazu im v1-System-Prompt (`resources/System_Prompt.md`).
+- **Whitelist erweitert:** Requirement-Varianten, Interface Block, Signal, Enumeration, Data Type, Operation, Parameter, Constraint, Events.
+- **Ersetzt v3.6.2:** `DataExtractionService.RequirementTextReader` und `tools/export_vergleich.py` entfallen.
+- **Exporte vor und nach v8.0 nicht direkt vergleichen** (Format ändert sich, neue `export_sha`). Ergebnisse mit Plugin < 3.7.0 beruhen auf fehlerhaften Exportwerten.
+- **Prüfen:** Modell exportieren, dann `python tools/export_pruefen.py <export>.json`. Erwartet: `BESTANDEN`, alle Requirements `OK`.
+- Doku: `docs/EXPORTFORMATE.md` §3.
+
+## v3.6.2 – Export: requirement_text und multiplicity repariert (ersetzt durch v3.7.0)
 
 - **requirement_text enthielt den Namen statt des Textes:** Das Makro `#getCleanText($elem.text)` gab z. B. bei *Vision* `"Vision"` aus statt *Why: We believe …*. Jetzt liest die neue Klasse `DataExtractionService.RequirementTextReader` das Tag **Text** des Requirement-Stereotyps direkt über `StereotypesHelper` und escaped den Text in Java für JSON. Ist kein Text lesbar, wird `""` exportiert, nie ein Ersatzwert. Das Feld steht jetzt bei jedem Requirement (bisher nur, wenn `$elem.text` gesetzt war).
 - **Export war kein gültiges JSON:** Bei Properties, Ports und Value Properties stand in `multiplicity` wörtlich Template-Code (`$!txt.replaceAll(…)`), der Parser brach mit *Invalid \escape* ab. Jetzt werden `lower`/`upper` direkt ausgegeben (`-1` = `*`, wie es `SysmlV2Writer` bereits erwartet).
