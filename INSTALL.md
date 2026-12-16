@@ -171,7 +171,7 @@ Wie es weitergeht und was jede Einstellung bedeutet, steht im **[Benutzerhandbuc
 
 | Skript | Was es tut |
 | --- | --- |
-| `update.bat` | lädt den neuesten Stand des Branches `feature/free-prompt-full-model` von GitHub, baut ihn und installiert ihn. Legt außerdem das Paket für Weg A unter `dist\` ab. Ein Git-Clone ist dafür nicht nötig. |
+| `update.bat` | lädt den neuesten Stand des Branches `main` von GitHub, baut ihn und installiert ihn. Legt außerdem das Paket für Weg A unter `dist\` ab. Ein Git-Clone ist dafür nicht nötig. |
 | `build.bat` | baut den Code aus dem eigenen Ordner (für lokale Änderungen), legt das Paket unter `dist\` ab und installiert es |
 | `install.bat` | installiert nur, ohne zu bauen (das ist der Weg A) |
 
