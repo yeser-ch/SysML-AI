@@ -224,13 +224,48 @@ public class ExplanationDialog extends JFrame {
     private void keepAboveCatia() {
         Frame catia = catiaMainFrame();
         if (catia == null) return;
-        catiaFocusListener = new java.awt.event.WindowAdapter() {
+        java.awt.event.WindowAdapter l = new java.awt.event.WindowAdapter() {
             @Override
             public void windowGainedFocus(java.awt.event.WindowEvent e) {
-                SwingUtilities.invokeLater(() -> bringToFront(false));
+                SwingUtilities.invokeLater(() -> raiseSoon(false));
+            }
+
+            @Override
+            public void windowActivated(java.awt.event.WindowEvent e) {
+                SwingUtilities.invokeLater(() -> raiseSoon(false));
             }
         };
-        catia.addWindowFocusListener(catiaFocusListener);
+        catiaFocusListener = l;
+        catiaWindowListener = l;
+        catia.addWindowFocusListener(l);
+        catia.addWindowListener(l);
+    }
+
+    private java.awt.event.WindowListener catiaWindowListener;
+
+    /**
+     * Wie bringToFront, aber mit kurzen Wiederholungen: CATIA holt sich nach einem Export oder einem Dialog oft
+     * noch einmal etwas später nach vorn, ohne dass ein neues Fokus-Ereignis kommt. Die Wiederholungen heben das
+     * Fenster nur an, solange das CATIA-Hauptfenster aktiv ist und kein Menü offen ist – CATIA-Dialoge
+     * (z. B. Export, Fortschritt) und Kontextmenüs werden also nicht verdeckt, und CATIA behält den Fokus.
+     */
+    private void raiseSoon(boolean focus) {
+        if (focus) bringToFront(true);
+        else if (catiaMainIsActive()) bringToFront(false);
+        for (int delay : new int[]{150, 500, 1200}) {
+            javax.swing.Timer t = new javax.swing.Timer(delay, e -> {
+                if (catiaMainIsActive()) bringToFront(false);
+            });
+            t.setRepeats(false);
+            t.start();
+        }
+    }
+
+    /** Ist gerade das CATIA-Hauptfenster aktiv (kein CATIA-Dialog, kein anderes Programm) und kein Menü offen? */
+    private static boolean catiaMainIsActive() {
+        Frame catia = catiaMainFrame();
+        Window active = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+        return catia != null && active == catia && MenuSelectionManager.defaultManager().getSelectedPath().length == 0;
     }
 
     /** Fenster nach vorn holen; mit focus=false behält das gerade aktive Fenster (CATIA) den Fokus. */
@@ -247,6 +282,7 @@ public class ExplanationDialog extends JFrame {
     public void dispose() {
         Frame catia = catiaMainFrame();
         if (catia != null && catiaFocusListener != null) catia.removeWindowFocusListener(catiaFocusListener);
+        if (catia != null && catiaWindowListener != null) catia.removeWindowListener(catiaWindowListener);
         apiService.setStatusListener(null);
         if (getExtendedState() == Frame.NORMAL) {   // maximiert/minimiert: letzte normale Größe behalten
             Rectangle b = getBounds();
@@ -475,7 +511,8 @@ public class ExplanationDialog extends JFrame {
                 + "The plugin then checks whether these ids exist in the model. Changes the prompt – keep it constant within an experiment.");
         requireIdsBox.addActionListener(e -> saveSettings());
         suiteBtn = new JButton("Run test suite…");
-        suiteBtn.setToolTipText("<html>Load a CSV with test cases (test_id;category;question;expected_answer) and run all of them automatically.<br>"
+        suiteBtn.setToolTipText("<html>Load a CSV with two columns (id;question) and ask all questions automatically.<br>"
+                + "Result per AI model: runs\\run_&lt;date-time&gt;_&lt;model&gt;.xlsx with id, question, answer.<br>"
                 + "If the model has not been exported yet, the plugin offers to export it first.</html>");
         suiteBtn.addActionListener(e -> {
             if (suiteRunning) stopTestSuite();
@@ -1140,7 +1177,7 @@ public class ExplanationDialog extends JFrame {
                     addMessage("System", "Critical error during export: " + escapeHtml(String.valueOf(cause.getMessage())));
                 }
                 updateControls();
-                bringToFront(true);   // CATIA holt sich beim Export den Fokus – danach hier weiterarbeiten
+                raiseSoon(true);   // CATIA holt sich beim Export den Fokus – danach hier weiterarbeiten
             }
         }.execute();
     }
@@ -1413,34 +1450,8 @@ public class ExplanationDialog extends JFrame {
         // Bestätigungsdialog: Modelle, Pause, Aufwand
         AskSettings base = currentSettings();
         JTextField modelsField = new JTextField(base.model, 30);
-        modelsField.setToolTipText("Several models separated by commas, e.g. gemini-3.5-flash, gemini-3.1-flash-lite");
         JSpinner pauseSpinner = new JSpinner(new SpinnerNumberModel(prefs.getInt(SysmlAiQaPlugin.PAUSE_PREF, 0), 0, 600, 5));
-        pauseSpinner.setToolTipText("<html>0 = no fixed pause (recommended). If Google's per-minute limit is hit,<br>"
-                + "the plugin waits exactly as long as Google says (up to 2 min) and retries automatically.</html>");
-        JPanel form = new JPanel(new GridBagLayout());
-        GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(3, 3, 3, 3);
-        c.anchor = GridBagConstraints.WEST;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        c.gridx = 0; c.gridy = 0; c.gridwidth = 2;
-        form.add(new JLabel("<html><b>" + suite.cases.size() + " test cases</b> loaded (" + escapeHtml(suite.categorySummary())
-                + ")<br>File: " + escapeHtml(file.getName()) + "</html>"), c);
-        c.gridy = 1; c.gridwidth = 1;
-        form.add(new JLabel("Models:"), c);
-        c.gridx = 1;
-        form.add(modelsField, c);
-        c.gridx = 0; c.gridy = 2;
-        form.add(new JLabel("Extra pause between requests (s):"), c);
-        c.gridx = 1;
-        form.add(pauseSpinner, c);
-        c.gridx = 0; c.gridy = 3; c.gridwidth = 2;
-        form.add(new JLabel("<html>Uses the current settings (format: " + export.formatLabel()
-                + ", context, temperature, thinking, max tokens, grounding, ID check).<br>"
-                + "Repetitions per question: <b>" + base.repetitions + "</b> · every question in a new chat.<br>"
-                + (base.cacheModel
-                ? "Model is uploaded once per AI model (~" + String.format("%,d", export.approxTokens()) + " tokens), then only questions are sent."
-                : "Each request sends the model data: ~" + String.format("%,d", export.approxTokens()) + " tokens.")
-                + "<br>Rate limits: the plugin waits automatically when Google asks for it.</html>"), c);
+        JPanel form = suiteForm(suite, file, base, modelsField, pauseSpinner);
 
         int ok = JOptionPane.showConfirmDialog(this, form, "Run test suite", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
@@ -1468,6 +1479,39 @@ public class ExplanationDialog extends JFrame {
         runTestSuite(suite, models, base, pauseSec, total);
     }
 
+    /** Inhalt des Bestätigungsdialogs vor einem Testlauf (eigene Methode, damit das Handbuch-Bild denselben Dialog zeigt). */
+    JPanel suiteForm(TestSuite suite, File file, AskSettings base, JTextField modelsField, JSpinner pauseSpinner) {
+        modelsField.setToolTipText("Several models separated by commas, e.g. gemini-3.5-flash, gemini-3.1-flash-lite");
+        pauseSpinner.setToolTipText("<html>0 = no fixed pause (recommended). If Google's per-minute limit is hit,<br>"
+                + "the plugin waits exactly as long as Google says (up to 2 min) and retries automatically.</html>");
+        JPanel form = new JPanel(new GridBagLayout());
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(3, 3, 3, 3);
+        c.anchor = GridBagConstraints.WEST;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.gridx = 0; c.gridy = 0; c.gridwidth = 2;
+        form.add(new JLabel("<html><b>" + suite.cases.size() + " questions</b> loaded<br>File: "
+                + escapeHtml(file.getName()) + "</html>"), c);
+        c.gridy = 1; c.gridwidth = 1;
+        form.add(new JLabel("Models:"), c);
+        c.gridx = 1;
+        form.add(modelsField, c);
+        c.gridx = 0; c.gridy = 2;
+        form.add(new JLabel("Extra pause between requests (s):"), c);
+        c.gridx = 1;
+        form.add(pauseSpinner, c);
+        c.gridx = 0; c.gridy = 3; c.gridwidth = 2;
+        form.add(new JLabel("<html>Uses the current settings (format: " + export.formatLabel()
+                + ", context, temperature, thinking, max tokens, grounding, ID check).<br>"
+                + "Repetitions per question: <b>" + base.repetitions + "</b> · every question in a new chat.<br>"
+                + (base.cacheModel
+                ? "Model is uploaded once per AI model (~" + String.format("%,d", export.approxTokens()) + " tokens), then only questions are sent."
+                : "Each request sends the model data: ~" + String.format("%,d", export.approxTokens()) + " tokens.")
+                + "<br>Rate limits: the plugin waits automatically when Google asks for it.<br>"
+                + "Result: one file per AI model in <i>runs</i> with the columns <b>id, question, answer</b>.</html>"), c);
+        return form;
+    }
+
     /** Bricht den Testlauf ab: keine weiteren Fragen, die gerade laufende Anfrage wird sofort beendet. */
     private void stopTestSuite() {
         if (!suiteRunning || cancelRequested) return;
@@ -1479,17 +1523,18 @@ public class ExplanationDialog extends JFrame {
 
     private void runTestSuite(TestSuite suite, List<String> models, AskSettings base, int pauseSec, int total) {
         final String runId = EvaluationLog.newRunId();
-        final File runFile = EvaluationLog.newRunFile(runId);
         final ModelExport ex = export;
 
         busy = true;
         suiteRunning = true;
+        raiseSoon(true);   // nach Dateiauswahl und Rückfragen wieder hier weiterarbeiten
         cancelRequested = false;
         apiService.resetCancel();
         updateControls();
         addMessage("System", "<b>Test run " + runId + " started</b>: " + suite.cases.size() + " cases × "
                 + models.size() + " model(s) × " + base.repetitions + " repetition(s) = " + total + " requests.<br>"
-                + "Results: " + escapeHtml(runFile.getAbsolutePath()));
+                + "Results (one file per AI model): " + escapeHtml(EvaluationLog.newRunFile(runId, null).getParent()
+                + java.io.File.separator + "run_" + runId + "_<model>.xlsx"));
 
         new SwingWorker<int[], String>() {
             @Override
@@ -1499,6 +1544,7 @@ public class ExplanationDialog extends JFrame {
                 for (String model : models) {
                     AskSettings s = base.copy();
                     s.model = model;
+                    final File runFile = EvaluationLog.newRunFile(runId, model);
                     s.freshChat = true;      // Testfälle immer unabhängig
                     s.allowFallback = false; // keine vermischten Modelle im Testlauf
                     s.max429WaitSec = 120;   // im Testlauf geduldiger auf Rate-Limits warten
@@ -1566,8 +1612,8 @@ public class ExplanationDialog extends JFrame {
                     int[] res = get();
                     addMessage("System", "<b>Test run " + runId + (cancelRequested ? " stopped" : " finished") + "</b>: "
                             + res[0] + "/" + total + " requests, " + res[1] + " successful, "
-                            + res[2] + " answer(s) with unknown IDs.<br>Open the results file to rate the answers "
-                            + "(columns <i>rating</i> and <i>rating_notes</i>).");
+                            + res[2] + " answer(s) with unknown IDs.<br>Answers (id, question, answer): <b>Open results</b> → folder "
+                            + "<i>runs</i>, file <i>run_" + runId + "_&lt;model&gt;.xlsx</i>.");
                 } catch (Exception e) {
                     Throwable cause = e.getCause() != null ? e.getCause() : e;
                     addMessage("System", "⚠ Test run aborted: " + escapeHtml(String.valueOf(cause.getMessage())));
@@ -1581,7 +1627,6 @@ public class ExplanationDialog extends JFrame {
     private String progressLine(int done, int total, String model, TestSuite.TestCase tc, int rep, int reps, EvaluationRecord r) {
         StringBuilder sb = new StringBuilder();
         sb.append(done).append("/").append(total).append(" · ").append(escapeHtml(tc.id));
-        if (!tc.category.isBlank()) sb.append(" [").append(escapeHtml(tc.category)).append("]");
         if (reps > 1) sb.append(" · rep ").append(rep).append("/").append(reps);
         sb.append(" · ").append(modelLabel(model, r.answer)).append(" · ");
         if (r.answer.success) {
@@ -1747,7 +1792,7 @@ public class ExplanationDialog extends JFrame {
 
     private static void logInfo(String msg) {
         try {
-            Application.getInstance().getGUILog().log(SysmlAiQaPlugin.LOG_PREFIX + msg);
+            de.hm.sysmlaiqa.core.CatiaLog.log(SysmlAiQaPlugin.LOG_PREFIX + msg);
         } catch (Throwable ignored) { }
     }
 

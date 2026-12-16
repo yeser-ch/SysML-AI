@@ -74,10 +74,10 @@ Erzeugt von den Velocity-Templates `sysml_flat_export.vm` (ganzes Modell, Auswah
 
 ```json
 {
-  "global_context": { "project_name": "Robot Demo", "export_info": "SysML Flat Graph Export for AI (v7.4 …)" },
+  "global_context": { "project_name": "Robot Demo", "export_info": "SysML Flat Graph Export for AI (v8.0)" },
   "elements": [
     { "id": "_19_0_…", "name": "Robot", "type": "Block", "stereotypes": ["Block"], "owner_id": "_19_0_…",
-      "documentation": "…", "tagged_values": {}, "outgoing_relations": [
+      "documentation": "…", "outgoing_relations": [
         { "relation_type": "Abstraction", "relation_stereotypes": ["Satisfy"], "target_id": "_19_0_…" } ] }
   ]
 }
@@ -87,13 +87,16 @@ Jedes Element ist ein Objekt in einer flachen Liste. Die Hierarchie entsteht üb
 
 | Feld | Bei welchen Elementen | Inhalt |
 | --- | --- | --- |
-| `id`, `name`, `type`, `stereotypes`, `owner_id`, `documentation`, `tagged_values` | alle | Kennung, Name, CATIA-Typ, Stereotypen, Besitzer, Dokumentation, Tagged Values der Stereotypen |
-| `requirement_text` | Requirement | Anforderungstext |
-| `constraint_equation` | Constraint Block / Property | Gleichung |
+| `id`, `name`, `type` | alle | Kennung (CATIA-Element-ID), Name (außen getrimmt), CATIA-Typ |
+| `stereotypes`, `owner_id` | alle, falls vorhanden | Stereotypen, Besitzer |
+| `documentation` | alle, falls vorhanden | alle Kommentare des Elements (Dokumentation, z. B. Akzeptanzkriterium), mehrere mit ` \| ` verbunden |
+| `tagged_values` | alle, falls vorhanden | gesetzte Tagged Values der Stereotypen, z. B. `{"Id":"12","verifyMethod":"Test"}`; `Text` und `direction` stehen in eigenen Feldern |
+| `requirement_text` | Requirement und Spezialisierungen (z. B. Extended Requirement) | Anforderungstext (Tag `Text`) |
+| `constraint_equation` | Constraint, Constraint Block, Constraint Property | Gleichung bzw. Bedingung (bei Block/Property die der zugehörigen Constraints) |
 | `default_value` | Properties | Standardwert |
 | `property_type_id`, `property_type_name` | typisierte Elemente | Typ (z. B. Block oder Value Type) |
-| `aggregation`, `multiplicity` (`lower`, `upper`) | Properties | Komposition/Referenz, Multiplizität |
-| `direction` | Ports, Flow Properties | in, out, inout |
+| `aggregation`, `multiplicity` (`lower`, `upper`) | Properties; `multiplicity` nur, wenn im Modell angegeben | Komposition/Referenz, Multiplizität (`upper` = `*` für unbegrenzt) |
+| `direction` | Flow Properties, Parameter (Ports nur, wenn dort gesetzt) | in, out, inout (Parameter auch return) |
 | `item_flow_details` (`conveyed_id`, `realizing_connector_id`) | Item Flow | transportiertes Element, realisierender Konnektor |
 | `represents_block_id` | Activity Partition | dargestellter Block |
 | `routing_details` (`source_id`, `target_id`) | Flüsse, Transitionen, Messages, Usage, Interface Realization | Quelle und Ziel |
@@ -102,7 +105,11 @@ Jedes Element ist ein Objekt in einer flachen Liste. Die Hierarchie entsteht üb
 | `outgoing_relations` (`relation_type`, `relation_stereotypes`, `target_id`) | alle | Abhängigkeiten (satisfy, verify, refine, deriveReqt, trace, allocate …), Include, Extend, Generalization, Realization |
 | `partial_source`, `partial_depth` | nur Element-Umgebung | über welchen Weg und in welcher Tiefe das Element gefunden wurde |
 
-Exportiert werden nur SysML-v1-Elementtypen aus einer festen Liste (Blöcke, Ports, Properties, Anforderungen, Use Cases, Aktivitäten, Zustandsautomaten, Interaktionen, Pakete, Beziehungen). Diagramme, Tabellen und Bibliotheken fehlen absichtlich.
+**Leere Felder fehlen** (seit Export v8.0, Plugin 3.7.0): Ein Feld ohne Wert wird nicht geschrieben, statt `""`, `{}` oder `[]` zu enthalten. Ein fehlendes Feld heißt also „im Modell nicht gesetzt“. Das steht auch im v1-System-Prompt (*Fields without a value are omitted …*).
+
+**Werte und Escaping in Java** (seit Export v8.0): Die Templates lesen Werte über die Klasse `ExportHelper` (im Template `$x`), nicht mehr über Velocity-Makros. CATIA startet Velocity im Kompatibilitätsmodus zu Version 1.7; darin übernahm ein Makro-Argument ohne Wert einen fremden Wert aus dem Kontext. Bis Export v7.4 standen deshalb bei vielen Elementen der eigene Name in `multiplicity`, `default_value`, `direction` und `requirement_text`, die eigene ID in `property_type_id`, die Anforderungstexte fehlten, `tagged_values` war immer leer, und Makro-Quelltext machte die Datei zu ungültigem JSON. Exporte vor und nach v8.0 nicht direkt vergleichen (neue `export_sha`).
+
+Exportiert werden nur SysML-v1-Elementtypen aus einer festen Liste (Blöcke, Interface Blocks, Interfaces, Ports, Properties, Value Types, Data Types, Enumerationen mit Literalen, Signale, Receptions, Operationen mit Parametern, Constraints, Anforderungen einschließlich Spezialisierungen wie Extended Requirement, Use Cases, Aktivitäten, Zustandsautomaten mit Events, Interaktionen, Pakete, Beziehungen). Diagramme, Tabellen und Bibliotheken fehlen absichtlich.
 
 ---
 

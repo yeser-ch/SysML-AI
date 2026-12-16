@@ -20,7 +20,7 @@ public class Docs {
     public static void main(String[] a) throws Exception {
         out = new File(a[0]); data = new File(a[1]); out.mkdirs();
         String only = a.length > 2 ? a[2] : "";
-        for (String s : new String[]{"start06", "start05", "numbered", "chat", "stop", "suiteRunning", "suiteFinished", "element", "sysml2", "confirm"}) {
+        for (String s : new String[]{"start06", "start05", "numbered", "chat", "stop", "suiteRunning", "suiteFinished", "suiteConfirm", "element", "sysml2", "confirm"}) {
             if (!only.isEmpty() && !only.contains(s)) continue;
             Docs.class.getDeclaredMethod(s).invoke(null);
             System.out.println("ok " + s);
@@ -97,8 +97,8 @@ public class Docs {
     static void suiteRunning() throws Exception {
         ExplanationDialog d = open(null);
         exported(d, "whole model");
-        msg(d, "System", "<b>Test run 20261115-171204 started</b>: 3 cases × 1 model(s) × 1 repetition(s) = 3 requests.<br>Results: C:\\Users\\student\\Documents\\SysML-AI-QA\\runs\\run_20261115-171204.csv");
-        msg(d, "Run", "1/3 · A-01 [A] · gemini-3.8-flash · <span style='color:#1E7B34'>ok</span> 1.2 s · model uploaded<br><span style='color:gray'>**Battery** (`_b2`) satisfies the requirement **Operating Time** (`_r1`) via «satisfy» …</span>");
+        msg(d, "System", "<b>Test run 20261115-171204 started</b>: 3 cases × 1 model(s) × 1 repetition(s) = 3 requests.<br>Results (one file per AI model): C:\\Users\\student\\Documents\\SysML-AI-QA\\runs\\run_20261115-171204_&lt;model&gt;.xlsx");
+        msg(d, "Run", "1/3 · A-01 · gemini-3.8-flash · <span style='color:#1E7B34'>ok</span> 1.2 s · model uploaded<br><span style='color:gray'>**Battery** (`_b2`) satisfies the requirement **Operating Time** (`_r1`) via «satisfy» …</span>");
         edt(() -> { setF(d, "busy", true); setF(d, "suiteRunning", true); call(d, "updateControls"); });
         status(d, "gemini-3.8-flash: per-minute rate limit, waiting 21 s (attempt 1/5)");
         save(d, "test-suite-running.png", g -> box(g, d, f(d, "suiteBtn"), f(d, "sendBtn"), f(d, "liveStatusLabel")));
@@ -107,12 +107,51 @@ public class Docs {
     static void suiteFinished() throws Exception {
         ExplanationDialog d = open(null);
         exported(d, "whole model");
-        msg(d, "System", "<b>Test run 20261115-171204 started</b>: 3 cases × 1 model(s) × 1 repetition(s) = 3 requests.<br>Results: C:\\Users\\student\\Documents\\SysML-AI-QA\\runs\\run_20261115-171204.csv");
-        msg(d, "Run", "1/3 · A-01 [A] · gemini-3.8-flash · <span style='color:#1E7B34'>ok</span> 1.2 s · model uploaded<br><span style='color:gray'>**Battery** (`_b2`) satisfies the requirement **Operating Time** (`_r1`) via «satisfy» …</span>");
-        msg(d, "Run", "2/3 · B-01 [B] · gemini-3.8-flash · <span style='color:#1E7B34'>ok</span> 1.3 s<br><span style='color:gray'>The **Battery** (`_b2`) is a part of the **Drone** (`_b1`), which also contains the motors …</span>");
-        msg(d, "Run", "3/3 · D-01 [D] · gemini-3.8-flash · <span style='color:#1E7B34'>ok</span> 1.1 s<br><span style='color:gray'>This **cannot be decided** from the model: the battery capacity is given, but the power consumption …</span>");
-        msg(d, "System", "<b>Test run 20261115-171204 finished</b>: 3/3 requests, 3 successful, 0 answer(s) with unknown IDs.<br>Open the results file to rate the answers (columns <i>rating</i> and <i>rating_notes</i>).");
+        msg(d, "System", "<b>Test run 20261115-171204 started</b>: 3 cases × 1 model(s) × 1 repetition(s) = 3 requests.<br>Results (one file per AI model): C:\\Users\\student\\Documents\\SysML-AI-QA\\runs\\run_20261115-171204_&lt;model&gt;.xlsx");
+        msg(d, "Run", "1/3 · A-01 · gemini-3.8-flash · <span style='color:#1E7B34'>ok</span> 1.2 s · model uploaded<br><span style='color:gray'>**Battery** (`_b2`) satisfies the requirement **Operating Time** (`_r1`) via «satisfy» …</span>");
+        msg(d, "Run", "2/3 · B-01 · gemini-3.8-flash · <span style='color:#1E7B34'>ok</span> 1.3 s<br><span style='color:gray'>The **Battery** (`_b2`) is a part of the **Drone** (`_b1`), which also contains the motors …</span>");
+        msg(d, "Run", "3/3 · D-01 · gemini-3.8-flash · <span style='color:#1E7B34'>ok</span> 1.1 s<br><span style='color:gray'>This **cannot be decided** from the model: the battery capacity is given, but the power consumption …</span>");
+        msg(d, "System", "<b>Test run 20261115-171204 finished</b>: 3/3 requests, 3 successful, 0 answer(s) with unknown IDs.<br>Answers (id, question, answer): <b>Open results</b> → folder <i>runs</i>, file <i>run_20261115-171204_&lt;model&gt;.xlsx</i>.");
         save(d, "test-suite-finished.png", null);
+    }
+
+    static void suiteConfirm() throws Exception {
+        ExplanationDialog d = open(null);
+        exported(d, "whole model");
+        File csv = File.createTempFile("testcases", ".csv");
+        java.nio.file.Files.writeString(csv.toPath(), "id;question\nA-01;Which component satisfies the requirement 'Operating Time'?\n"
+                + "B-01;Which components are indirectly connected to the Battery?\nD-01;Is the battery sufficient for 4 h of operation?\n");
+        TestSuite suite = TestSuite.load(csv);
+        File shown = new File(csv.getParentFile(), "testcases_robot.csv");
+        BufferedImage[] img = new BufferedImage[1];
+        JDialog[] dlg = new JDialog[1];
+        SwingUtilities.invokeAndWait(() -> {
+            AskSettings base = (AskSettings) call(d, "currentSettings");
+            JTextField models = new JTextField(base.model, 30);
+            JSpinner pause = new JSpinner(new SpinnerNumberModel(0, 0, 600, 5));
+            JPanel form = (JPanel) call(d, "suiteForm", new Class[]{TestSuite.class, File.class, AskSettings.class, JTextField.class, JSpinner.class},
+                    suite, shown, base, models, pause);
+            JOptionPane pane = new JOptionPane(form, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION);
+            dlg[0] = pane.createDialog("Run test suite");
+            dlg[0].setModal(false);
+            dlg[0].pack();
+            dlg[0].setVisible(true);
+        });
+        Thread.sleep(600);
+        SwingUtilities.invokeAndWait(() -> {
+            JRootPane rp = dlg[0].getRootPane();
+            BufferedImage b = new BufferedImage(rp.getWidth(), rp.getHeight() + 30, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = b.createGraphics();
+            titleBar(g, rp.getWidth(), "Run test suite", false);
+            g.translate(0, 30);
+            rp.printAll(g);
+            g.dispose();
+            frameBorder(b);
+            img[0] = b;
+        });
+        ImageIO.write(img[0], "png", new File(out, "test-suite-confirm.png"));
+        dlg[0].dispose();
+        edt(d::dispose);
     }
 
     static void element() throws Exception {

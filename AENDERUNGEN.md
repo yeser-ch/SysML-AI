@@ -2,6 +2,40 @@
 
 Branch: `feature/free-prompt-full-model` (Basis: Stand SoSe 2026, Commit 2606f7d)
 
+## v3.7.0 – Export v8.0: fehlerhafte Werte im SysML-v1-Export behoben
+
+- **Ursache:** CATIA startet Velocity im Kompatibilitätsmodus zu Version 1.7. Darin übernahm ein Makro-Argument ohne Wert einen fremden Wert aus dem Kontext. Bis Export v7.4 standen deshalb bei vielen Elementen der eigene Name in `requirement_text`, `default_value`, `direction` und `multiplicity`, die eigene ID in `property_type_id`; `tagged_values` war immer leer, und Makro-Quelltext machte die Datei zu ungültigem JSON.
+- **Lösung:** Die neue Klasse `data_extraction/ExportHelper` (im Template `$x`) liest alle Werte über die CATIA-API und escaped sie für JSON. Beide Templates (`sysml_flat_export.vm`, `sysml_partial_export.vm`) verwenden `$!x…` statt der alten Makros. `requirementText(…)` liest das Tag **Text** des Requirement-Stereotyps und seiner Spezialisierungen (z. B. Extended Requirement).
+- **Leere Felder fehlen jetzt** statt `""`, `{}` oder `[]` zu enthalten. Hinweis dazu im v1-System-Prompt (`resources/System_Prompt.md`).
+- **Whitelist erweitert:** Requirement-Varianten, Interface Block, Signal, Enumeration, Data Type, Operation, Parameter, Constraint, Events.
+- **Ersetzt v3.6.2:** `DataExtractionService.RequirementTextReader` und `tools/export_vergleich.py` entfallen.
+- **Exporte vor und nach v8.0 nicht direkt vergleichen** (Format ändert sich, neue `export_sha`). Ergebnisse mit Plugin < 3.7.0 beruhen auf fehlerhaften Exportwerten.
+- **Prüfen:** Modell exportieren, dann `python tools/export_pruefen.py <export>.json`. Erwartet: `BESTANDEN`, alle Requirements `OK`.
+- Doku: `docs/EXPORTFORMATE.md` §3.
+
+## v3.6.2 – Export: requirement_text und multiplicity repariert (ersetzt durch v3.7.0)
+
+- **requirement_text enthielt den Namen statt des Textes:** Das Makro `#getCleanText($elem.text)` gab z. B. bei *Vision* `"Vision"` aus statt *Why: We believe …*. Jetzt liest die neue Klasse `DataExtractionService.RequirementTextReader` das Tag **Text** des Requirement-Stereotyps direkt über `StereotypesHelper` und escaped den Text in Java für JSON. Ist kein Text lesbar, wird `""` exportiert, nie ein Ersatzwert. Das Feld steht jetzt bei jedem Requirement (bisher nur, wenn `$elem.text` gesetzt war).
+- **Export war kein gültiges JSON:** Bei Properties, Ports und Value Properties stand in `multiplicity` wörtlich Template-Code (`$!txt.replaceAll(…)`), der Parser brach mit *Invalid \escape* ab. Jetzt werden `lower`/`upper` direkt ausgegeben (`-1` = `*`, wie es `SysmlV2Writer` bereits erwartet).
+- Geändert sind nur diese zwei Stellen in `sysml_flat_export.vm` und `sysml_partial_export.vm`. Das Makro `#getCleanText` und alle anderen Felder bleiben unverändert.
+- **Prüfen:** Modell vor und nach dem Update exportieren, dann `python tools/export_vergleich.py export_alt.json export_neu.json`. Erwartet: gültiges JSON, keine Unterschiede außerhalb von `requirement_text`/`multiplicity`, bei *Vision* Status `OK`.
+
+## v3.6.1 – Plugin-Fenster verschwindet nicht mehr hinter CATIA (Export, Testlauf)
+
+- **Ursache:** Das Plugin schrieb seine Statusmeldungen mit `GUILog.log(…)` in CATIAs Meldungsfenster. Diese Variante öffnet das Meldungsfenster bei jeder Meldung, dabei wird das CATIA-Hauptfenster aktiv und schiebt sich vor das Plugin-Fenster. Beim Export und im Testlauf kommen viele Meldungen (Export-Schritte, Senden, Warten bei Limits …).
+- **Lösung:** Alle Meldungen laufen über die neue Klasse `core/CatiaLog`. Sie schreibt mit `log(text, false)` ins Meldungsfenster, also **ohne es zu öffnen**. Die Meldungen stehen weiterhin dort. Bietet eine CATIA-Version diese Variante nicht an, wird wie bisher `log(text)` benutzt.
+- **Zusätzlich:** Wird das CATIA-Hauptfenster aktiv, holt sich das Plugin-Fenster jetzt auch kurz danach noch einmal nach vorn (nach 0,15 / 0,5 / 1,2 s), weil CATIA sich nach einem Export oft verzögert nach vorn holt. Das passiert nur, solange das CATIA-Hauptfenster aktiv ist und kein Menü offen ist: CATIA-Dialoge (Export, Fortschritt) und Kontextmenüs werden nicht verdeckt, CATIA behält den Fokus. Beim Start eines Testlaufs wird das Plugin-Fenster wieder aktiv.
+
+## v3.6.0 – Testlauf: nur ID und Frage hochladen, nur ID, Frage und Antwort zurück
+
+Bewertet wird in einer eigenen Excel-Tabelle. Das Plugin liefert deshalb nur noch, was dort hineinkopiert wird.
+
+- **CSV mit den Fragen:** nur noch zwei Spalten, `id;question` (Vorlage angepasst). Ohne Kopfzeile gilt 1. Spalte = ID, 2. Spalte = Frage. Ältere Dateien mit `category`, `expected_answer`, `notes` funktionieren weiter, diese Spalten werden ignoriert.
+- **Ergebnis des Testlaufs:** `runs/run_<datum-zeit>_<ki-modell>.csv` und `.xlsx` mit nur drei Spalten `id;question;answer`, **eine Datei pro KI-Modell** (bisher eine Datei für alle Modelle). Die .xlsx hat nur ein Blatt.
+- **Gesamtprotokoll** `answers_log.csv/.xlsx`: Spalten `category`, `expected_answer`, `rating`, `rating_notes` entfernt. Alle Einstellungen, Tokens und Prüfsummen bleiben für die Nachvollziehbarkeit erhalten. Ein bestehendes Log mit den alten Spalten wird beim ersten Eintrag automatisch in `answers_log_old_<datum>.csv` umbenannt.
+- **Bestätigungsdialog** nennt jetzt die Anzahl der Fragen (ohne Kategorien) und wohin das Ergebnis geschrieben wird. Er ist eine eigene Methode (`suiteForm`), damit das Handbuch-Bild `test-suite-confirm.png` jetzt ebenfalls von `tools/docs-screenshots` erzeugt wird.
+- Handbuch-Bilder `test-suite-confirm.png`, `test-suite-running.png`, `test-suite-finished.png` neu erzeugt.
+
 ## v3.5.2 – Fenster bleibt vor CATIA, Einstellungen ganz sichtbar, ein SysML-v2-Format
 
 - **Fenster verschwand hinter CATIA:** Seit 3.5.1 ist das Plugin-Fenster ein eigenes Fenster mit Minimieren und Maximieren. Beim Export (und bei jedem Klick in CATIA) holte sich CATIA den Vordergrund, das Plugin lag dahinter und musste über die Taskleiste zurückgeholt werden. Jetzt bleibt es vor CATIA wie ein Dialog, der zu CATIA gehört: Wird CATIA aktiv, kommt das Fenster wieder nach vorn, ohne CATIA den Fokus zu nehmen. Nach dem Export ist es wieder aktiv. Andere Programme verdeckt es nicht; ein selbst minimiertes Fenster bleibt minimiert.
@@ -55,7 +89,7 @@ Branch: `feature/free-prompt-full-model` (Basis: Stand SoSe 2026, Commit 2606f7d
 - Neue Spalten: `total_tokens` (insgesamt verbrauchte Tokens laut Google), `tool_tokens` (Google-Suche) sowie die bisher fehlenden Einstellungen `allow_fallback`, `upload_once`, `mention_focus`, `repetitions_set`, `pause_s`, `relation_depth`, `neighbour_depth`.
 - Excel: Token-Spalten (Eingabe, Antwort, Denken, gesamt) sind vorne sichtbar; neues Blatt **Tokens** mit Summen je Modell und insgesamt. Unbekannte Werte sind leer statt `-1`.
 - Im Chat steht hinter jeder Antwort zusätzlich die Gesamtzahl der Tokens.
-- Ein vorhandenes `answers_log.csv` mit den alten Spalten wird wieder zu `answers_log_old_<Datum>.csv` umbenannt (plus `.xlsx`).
+- Ein vorhandenes `answers_log.csv` mit den alten Spalten wird wieder zu `answers_log_old_<Datum-Uhrzeit>.csv` umbenannt (plus `.xlsx`).
 
 ## v3.3 – Umsetzung des Lastenhefts V0.1
 
@@ -83,7 +117,7 @@ Zuordnung jeder Anforderung zur Umsetzung: [`docs/LASTENHEFT_ABDECKUNG.md`](docs
 
 - Die Auswahl **Answer style (Basic/Expert)** ist entfernt: Für die Evaluation gibt es nur noch einen System-Prompt. Die Einstellungen sind neu angeordnet (Thinking neben AI model, Repetitions in der Evaluation-Zeile).
 - Eine ältere `prompts/System_Prompt.md` mit dem Platzhalter `{answerStyle}` funktioniert weiter, der Platzhalter wird entfernt.
-- Log: Spalte `detail_level` entfällt. Ein vorhandenes `answers_log.csv` mit den alten Spalten wird beim ersten Eintrag zu `answers_log_old_<Datum>.csv` umbenannt (plus `.xlsx`); es geht nichts verloren.
+- Log: Spalte `detail_level` entfällt. Ein vorhandenes `answers_log.csv` mit den alten Spalten wird beim ersten Eintrag zu `answers_log_old_<Datum-Uhrzeit>.csv` umbenannt (plus `.xlsx`); es geht nichts verloren.
 - Der System-Prompt ist dadurch ein anderer (neue `system_prompt_sha`) – Ergebnisse vor und nach v3.2 nicht direkt vergleichen.
 - Das Bild `docs/images/settings-numbered.png` im Handbuch zeigt noch den alten Stand.
 

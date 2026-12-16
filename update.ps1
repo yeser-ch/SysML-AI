@@ -5,7 +5,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 $Repo   = 'yeser-ch/SysML-AI'
-$Branch = 'feature/free-prompt-full-model'
+$Branch = 'main'
 
 Write-Host ''
 Write-Host "== Neuesten Stand von GitHub laden ($Repo, Branch $Branch)" -ForegroundColor Cyan

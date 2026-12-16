@@ -102,7 +102,7 @@ public class ShowExplanationAction extends MDAction {
         if (!apiKey.isEmpty()) {
             new ExplanationDialog(focus).setVisible(true);
         } else {
-            Application.getInstance().getGUILog().log(SysmlAiQaPlugin.LOG_PREFIX + "Cancelled: no API key configured.");
+            de.hm.sysmlaiqa.core.CatiaLog.log(SysmlAiQaPlugin.LOG_PREFIX + "Cancelled: no API key configured.");
         }
     }
 
@@ -154,7 +154,7 @@ public class ShowExplanationAction extends MDAction {
 
     private static void logInfo(String msg) {
         try {
-            Application.getInstance().getGUILog().log(SysmlAiQaPlugin.LOG_PREFIX + msg);
+            de.hm.sysmlaiqa.core.CatiaLog.log(SysmlAiQaPlugin.LOG_PREFIX + msg);
         } catch (Throwable ignored) { }
     }
 

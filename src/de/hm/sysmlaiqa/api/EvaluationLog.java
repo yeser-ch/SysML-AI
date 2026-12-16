@@ -15,19 +15,21 @@ import java.util.List;
  * Ordner: Dokumente/SysML-AI-QA/
  *   answers_log.csv          – alle Antworten (Chat und Testläufe)
  *   answers_log.xlsx         – dieselben Daten formatiert für Excel (wird nach jeder Antwort neu erzeugt)
- *   runs/run_<id>.csv/.xlsx  – eine Datei pro Testlauf (gleiche Spalten, zum Bewerten)
+ *   runs/run_<id>_<modell>.csv/.xlsx – eine Datei pro Testlauf und KI-Modell, nur id;question;answer
+ *                              (zum Herauskopieren in die eigene Bewertungstabelle)
  *   archive/prompts/<sha>.md – jeder verwendete System-Prompt im Wortlaut
  *   archive/exports/<sha>.json|.sysml – jeder verwendete Modell-Export (genau der übertragene Inhalt)
  *
  * CSV: Trennzeichen ";", UTF-8 mit BOM -> öffnet direkt in Excel.
- * Die Spalten "rating" und "rating_notes" sind leer und für eure manuelle Bewertung gedacht.
+ * Bewertet wird außerhalb des Plugins (eigene Excel-Tabelle). Das Gesamt-Log enthält deshalb keine Referenzantwort
+ * und keine Bewertungsspalten, aber den kompletten Versuchsaufbau für die Reproduzierbarkeit.
  * Das Plugin hängt nur Zeilen an und liest die Dateien nie zurück – Zeilen/Dateien dürfen gelöscht werden.
  */
 public final class EvaluationLog {
 
     static final String[] COLUMNS = {
-            "run_id", "test_id", "category", "repetition", "timestamp",
-            "question", "expected_answer", "answer", "rating", "rating_notes",
+            "run_id", "test_id", "repetition", "timestamp",
+            "question", "answer",
             "model_requested", "model_used", "model_version", "success", "finish_reason",
             "temperature", "max_tokens", "thinking_level", "thinking_used", "grounding", "fresh_chat", "require_ids",
             "allow_fallback", "upload_once", "mention_focus", "repetitions_set", "pause_s", "scope",
@@ -41,6 +43,10 @@ public final class EvaluationLog {
     };
     static final String HEADER = String.join(";", COLUMNS);
 
+    /** Spalten der Datei eines Testlaufs: nur das, was in die eigene Bewertungstabelle kopiert wird. */
+    static final String[] RUN_COLUMNS = {"id", "question", "answer"};
+    static final String RUN_HEADER = String.join(";", RUN_COLUMNS);
+
     private EvaluationLog() { }
 
     public static File getBaseDir() {
@@ -51,8 +57,10 @@ public final class EvaluationLog {
         return new File(getBaseDir(), "answers_log.csv");
     }
 
-    public static File newRunFile(String runId) {
-        return new File(getBaseDir(), "runs" + File.separator + "run_" + runId + ".csv");
+    /** Datei eines Testlaufs für ein KI-Modell, z. B. runs/run_20261129-143000_gemini-3.5-flash.csv */
+    public static File newRunFile(String runId, String model) {
+        String m = model == null ? "" : model.replaceAll("[^A-Za-z0-9._-]", "_");
+        return new File(getBaseDir(), "runs" + File.separator + "run_" + runId + (m.isEmpty() ? "" : "_" + m) + ".csv");
     }
 
     public static String newRunId() {
@@ -68,14 +76,17 @@ public final class EvaluationLog {
     public static synchronized String append(EvaluationRecord r, File runFile) {
         StringBuilder warn = new StringBuilder();
         for (File f : runFile == null ? new File[]{getLogFile()} : new File[]{getLogFile(), runFile}) {
-            if (writeLine(f, r)) {
+            boolean isRun = f == runFile;
+            String header = isRun ? RUN_HEADER : HEADER;
+            List<String> values = isRun ? r.runValues() : r.values();
+            if (writeLine(f, header, values)) {
                 // Lesbare Excel-Ansicht daneben neu erzeugen (die CSV bleibt die Rohdatenquelle)
                 String xw = ExcelExport.writeFor(f);
                 if (xw != null) warn.append(xw).append(' ');
                 continue;
             }
             File alt = new File(f.getParentFile(), f.getName().replace(".csv", "_while-open.csv"));
-            if (writeLine(alt, r)) {
+            if (writeLine(alt, header, values)) {
                 warn.append(f.getName()).append(" is open in another program – saved to ").append(alt.getName()).append(". ");
             } else {
                 warn.append("Could not save to ").append(f.getName()).append(" (close it in Excel). ");
@@ -104,15 +115,14 @@ public final class EvaluationLog {
         }
     }
 
-    private static boolean writeLine(File f, EvaluationRecord r) {
+    private static boolean writeLine(File f, String header, List<String> values) {
         try {
             File dir = f.getParentFile();
             if (dir != null && !dir.exists()) dir.mkdirs();
-            rotateIfOldFormat(f);
+            rotateIfOldFormat(f, header);
             boolean isNew = !f.exists();
             StringBuilder line = new StringBuilder();
-            if (isNew) line.append('﻿').append(HEADER).append("\r\n");
-            List<String> values = r.values();
+            if (isNew) line.append('﻿').append(header).append("\r\n");
             for (int i = 0; i < values.size(); i++) {
                 if (i > 0) line.append(';');
                 line.append(csv(values.get(i)));
@@ -128,7 +138,7 @@ public final class EvaluationLog {
     }
 
     /** Hat eine bestehende Datei andere Spalten (ältere Version), wird sie umbenannt statt vermischt. */
-    private static void rotateIfOldFormat(File f) throws IOException {
+    private static void rotateIfOldFormat(File f, String header) throws IOException {
         if (!f.exists()) return;
         String first;
         try (java.io.BufferedReader br = Files.newBufferedReader(f.toPath(), StandardCharsets.UTF_8)) {
@@ -136,7 +146,7 @@ public final class EvaluationLog {
         }
         if (first == null) return;
         if (first.startsWith("﻿")) first = first.substring(1);
-        if (!first.equals(HEADER)) {
+        if (!first.equals(header)) {
             File old = new File(f.getParentFile(), f.getName().replace(".csv", "_old_" + newRunId() + ".csv"));
             Files.move(f.toPath(), old.toPath());
             // Alte Zeilen bleiben erhalten – auch als lesbare Excel-Datei daneben

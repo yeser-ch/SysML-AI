@@ -1035,15 +1035,7 @@ public class GeminiExplanationService implements ExplanationService {
         if (l != null) {
             try { l.accept(msg); } catch (Throwable ignored) { }
         }
-        String prefixed = SysmlAiQaPlugin.LOG_PREFIX + msg;
-        try {
-            javax.swing.SwingUtilities.invokeLater(() -> {
-                try {
-                    Application.getInstance().getGUILog().log(prefixed);
-                } catch (Throwable ignored) { }
-            });
-        } catch (Throwable t) {
-            System.out.println(prefixed);
-        }
+        // ohne das CATIA-Meldungsfenster zu öffnen (sonst schiebt sich CATIA vor das Plugin-Fenster)
+        de.hm.sysmlaiqa.core.CatiaLog.log(SysmlAiQaPlugin.LOG_PREFIX + msg);
     }
 }

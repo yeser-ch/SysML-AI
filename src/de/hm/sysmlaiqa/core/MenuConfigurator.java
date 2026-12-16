@@ -69,7 +69,7 @@ public class MenuConfigurator implements BrowserContextAMConfigurator, DiagramCo
         String msg = SysmlAiQaPlugin.LOG_PREFIX + text;
         System.out.println(msg);
         try {
-            com.nomagic.magicdraw.core.Application.getInstance().getGUILog().log(msg);
+            CatiaLog.log(msg);
         } catch (Throwable ignored) { }
     }
 

@@ -1,35 +1,16 @@
 {
   "global_context": {
     "project_name": "$!project.getName()",
-    "export_info": "SysML Flat Graph Export for AI (v7.4 - Final Polished API Parser)"
+    "export_info": "SysML Flat Graph Export for AI (v8.0)"
   },
   "elements": [
 #set($isFirst = true)##
 ##
-## ====================================================================
-## MAKROS FÜR SAUBERE DATENEXTRAKTION (API-ROHDATEN KOMPATIBEL)
-## ====================================================================
-## Extrahiert die ID, egal ob Liste oder Einzelobjekt
-#macro(getCleanId $target)##
-#if($target)##
-#set($val = "")##
-#if($target.getID())#set($val = $target.getID())#elseif($target.ID)#set($val = $target.ID)#end##
-#if("$!val" == "")##
-#foreach($item in $target)#if("$!val" == "")#if($item.getID())#set($val = $item.getID())#elseif($item.ID)#set($val = $item.ID)#end#end#end##
-#end##
-$!val##
-#end##
-#end##
-##
-## Extrahiert einen sauberen String (Name/Wert), verhindert Java-Objektreferenzen (@...)
-#macro(getCleanText $target)##
-#if($target)##
-#set($txt = "")##
-#if($target.getName())#set($txt = $target.getName())#elseif($target.name)#set($txt = $target.name)#elseif($target.value)#set($txt = $target.value.toString())#else#set($txt = $target.toString())#end##
-#if($txt.contains("@") || $txt.contains("impl."))#set($txt = "")#end##
-$!txt.replaceAll('[\n\r\t]', ' ').replace('\', '\\').replace('"', '\"')##
-#end##
-#end##
+## Werte und JSON-Escaping kommen aus $x (ExportHelper.java), nicht aus Velocity-Makros:
+## CATIA startet Velocity im 1.7-Kompatibilitätsmodus; ein Makro-Argument, das null ist, übernahm dort einen
+## fremden Wert (z. B. den Elementnamen als Multiplizität). Leere Felder werden weggelassen.
+## Immer $!x… schreiben: CATIAs InsertionHandler gibt für einen leeren Wert null zurück, dann schreibt Velocity
+## ohne "!" den Ausdruck selbst ("$x.text($elem)") in die Ausgabe.
 ##
 #macro(processElement $elem)##
 #set($type = "")#if($elem.humanType)#set($type = $elem.humanType)#end##
@@ -49,7 +30,7 @@ $!txt.replaceAll('[\n\r\t]', ' ').replace('\', '\\').replace('"', '\"')##
     $t == "PartProperty" || $t == "ValueProperty" || $t == "ReferenceProperty" || $t == "ConstraintProperty" || $t == "Property" || $t == "FlowProperty" || 
     $t == "Connector" || $t == "BindingConnector" || $t == "ItemFlow" ||
     $t == "Association" || $t == "AssociationClass" || $t == "InterfaceRealization" || $t == "Usage" ||
-    $t == "Requirement" || $t == "TestCase" || $t == "UseCase" || $t == "Actor" ||
+    $t == "Requirement" || $t.endsWith("Requirement") || $t == "TestCase" || $t == "UseCase" || $t == "Actor" ||
     $t == "Activity" || $t.contains("Action") || $t.contains("Node") || 
     $t == "ControlFlow" || $t == "ObjectFlow" || $t == "ActivityPartition" || $t == "Pin" ||
     $t == "StateMachine" || $t == "Region" || $t == "State" || $t == "Pseudostate" || 
@@ -57,7 +38,10 @@ $!txt.replaceAll('[\n\r\t]', ' ').replace('\', '\\').replace('"', '\"')##
     $t == "Interaction" || $t == "Lifeline" || $t == "Message" || 
     $t == "ExecutionSpecification" || $t == "CombinedFragment" || $t == "InteractionOperand" ||
     $t == "Package" || $t == "Model" || $t == "View" || $t == "Viewpoint" || 
-    $t == "Rationale" || $t == "Problem")##
+    $t == "Rationale" || $t == "Problem" ||
+    $t == "InterfaceBlock" || $t == "Interface" || $t == "Signal" || $t == "Reception" ||
+    $t == "Enumeration" || $t == "EnumerationLiteral" || $t == "DataType" || $t == "PrimitiveType" ||
+    $t == "Operation" || $t == "Parameter" || $t == "Constraint" || $t.endsWith("Event"))##
 #set($isValidType = true)##
 #end##
 ##
@@ -68,75 +52,54 @@ $!txt.replaceAll('[\n\r\t]', ' ').replace('\', '\\').replace('"', '\"')##
 #if(!$isFirst),
 #end##
 #set($isFirst = false)##
-{"id":"#getCleanId($elem)","name":"#getCleanText($elem)","type":"$type"##
+{"id":"$!x.id($elem)","name":"$!x.text($elem)","type":"$!x.text($type)"##
+#if($elem.appliedStereotype.size() > 0)##
 ,"stereotypes":[#set($isFirstSt=true)##
 #foreach($st in $elem.appliedStereotype)##
 #if(!$isFirstSt),#end#set($isFirstSt=false)##
-"$st.name"##
+"$!x.text($st)"##
 #end]##
-,"owner_id":"#getCleanId($elem.owner)"##
-,"documentation":"#getCleanText($elem.documentation)"##
+#end##
+#set($v = $!x.id($elem.owner))#if($v != ""),"owner_id":"$v"#end##
+#set($v = $!x.documentation($elem))#if($v != ""),"documentation":"$v"#end##
 ##
 ## --- A. WERTE & TEXTE ---
-#if($t == "Requirement" && $elem.text)##
-,"requirement_text":"#getCleanText($elem.text)"##
+#if($t.endsWith("Requirement"))##
+#set($v = $!x.requirementText($elem))#if($v != ""),"requirement_text":"$v"#end##
 #end##
 ##
-#if($t == "ConstraintBlock" || $t == "ConstraintProperty")##
-#if($elem.specification && $elem.specification.body.size() > 0)##
-,"constraint_equation":"#getCleanText($elem.specification.body.get(0))"##
-#end##
+#if($t == "ConstraintBlock" || $t == "ConstraintProperty" || $t == "Constraint")##
+#set($v = $!x.constraintEquation($elem))#if($v != ""),"constraint_equation":"$v"#end##
 #end##
 ##
-#if($elem.defaultValue)##
-,"default_value":"#getCleanText($elem.defaultValue)"##
-#end##
-##
-,"tagged_values":{##
-#set($isFirstTag = true)##
-#foreach($st in $elem.appliedStereotype)##
-#foreach($tagProp in $st.attribute)##
-#set($tagValue = $elem.getValue($st, $tagProp.name))##
-#if($tagValue)##
-#set($tagStr = "#getCleanText($tagValue)")##
-#if($tagStr != "" && $tagStr != "[]")##
-#if(!$isFirstTag),#end#set($isFirstTag = false)##
-"$tagProp.name":"$tagStr"##
-#end##
-#end##
-#end##
-#end##
-}##
+#set($v = $!x.defaultValue($elem))#if($v != ""),"default_value":"$v"#end##
+#set($v = $!x.taggedValuesJson($elem))#if($v != ""),"tagged_values":$v#end##
 ##
 ## --- B. STRUKTUR & TYPISIERUNG ---
-#if($elem.type)##
-,"property_type_id":"#getCleanId($elem.type)","property_type_name":"#getCleanText($elem.type)"##
-#end##
+#set($v = $!x.typeId($elem))#if($v != ""),"property_type_id":"$v","property_type_name":"$!x.typeName($elem)"#end##
 ##
 #if($t == "PartProperty" || $t == "ReferenceProperty" || $t == "Property" || $t == "FlowProperty")##
-,"aggregation":"#getCleanText($elem.aggregation)"##
+#set($v = $!x.text($elem.aggregation))#if($v != ""),"aggregation":"$v"#end##
 #end##
 ##
-#if($elem.lowerValue || $elem.upperValue)##
-,"multiplicity":{"lower":"#getCleanText($elem.lower)","upper":"#getCleanText($elem.upper)"}##
-#end##
+#set($v = $!x.multiplicityJson($elem))#if($v != ""),"multiplicity":$v#end##
 ##
 ## --- C. SCHNITTSTELLEN & FLÜSSE ---
-#if($t == "FlowProperty" || $t.contains("Port"))##
-,"direction":"#getCleanText($elem.direction)"##
+#if($t == "FlowProperty" || $t.contains("Port") || $t == "Parameter")##
+#set($v = $!x.direction($elem))#if($v != ""),"direction":"$v"#end##
 #end##
 ##
 #if($t == "ItemFlow")##
-,"item_flow_details":{"conveyed_id":"#getCleanId($elem.itemProperty)","realizing_connector_id":"#if($elem.realizingConnector.size() > 0)#getCleanId($elem.realizingConnector.get(0))#end"}##
+,"item_flow_details":{"conveyed_id":"$!x.id($elem.itemProperty)","realizing_connector_id":"$!x.id($elem.realizingConnector)"}##
 #end##
 ##
 ## --- D. ALLOKATIONEN & VERHALTEN ---
 #if($t == "ActivityPartition")##
-,"represents_block_id":"#getCleanId($elem.represents)"##
+#set($v = $!x.id($elem.represents))#if($v != ""),"represents_block_id":"$v"#end##
 #end##
 ##
 #if($t.contains("Flow") || $t == "Transition" || $t == "Message" || $t == "InterfaceRealization" || $t == "Usage")##
-,"routing_details":{"source_id":"#getCleanId($elem.source)","target_id":"#getCleanId($elem.target)"}##
+,"routing_details":{"source_id":"$!x.id($elem.source)","target_id":"$!x.id($elem.target)"}##
 #end##
 ##
 ## --- E. ASSOZIATIONEN & VERBINDUNGEN ---
@@ -144,7 +107,7 @@ $!txt.replaceAll('[\n\r\t]', ' ').replace('\', '\\').replace('"', '\"')##
 ,"association_ends":[#set($isFirstEnd = true)##
 #foreach($end in $elem.memberEnd)##
 #if(!$isFirstEnd),#end#set($isFirstEnd = false)##
-{"property_id":"#getCleanId($end)","property_type_id":"#getCleanId($end.type)"}##
+{"property_id":"$!x.id($end)","property_type_id":"$!x.typeId($end)"}##
 #end]##
 #end##
 ##
@@ -152,38 +115,13 @@ $!txt.replaceAll('[\n\r\t]', ' ').replace('\', '\\').replace('"', '\"')##
 ,"connector_details":[#set($isFirstConn = true)##
 #foreach($end in $elem.end)##
 #if(!$isFirstConn),#end#set($isFirstConn = false)##
-{"role_name":"#getCleanText($end.role)","role_id":"#getCleanId($end.role)","part_id":"#getCleanId($end.partWithPort)"}##
+{"role_name":"$!x.text($end.role)","role_id":"$!x.id($end.role)","part_id":"$!x.id($end.partWithPort)"}##
 #end]##
 #end##
 ##
 ## --- F. AUSGEHENDE BEZIEHUNGEN ---
-,"outgoing_relations":[##
-#set($isFirstRel = true)##
-#foreach($rel in $elem.clientDependency)##
-#if(!$isFirstRel),#end#set($isFirstRel = false)##
-{"relation_type":"#getCleanText($rel.humanType)","relation_stereotypes":[#set($isFirstRelSt=true)##
-#foreach($st in $rel.appliedStereotype)##
-#if(!$isFirstRelSt),#end#set($isFirstRelSt=false)##
-"$st.name"##
-#end],"target_id":"#if($rel.supplier.size() > 0)#getCleanId($rel.supplier.get(0))#end"}##
-#end##
-#foreach($inc in $elem.include)##
-#if(!$isFirstRel),#end#set($isFirstRel = false)##
-{"relation_type":"Include","relation_stereotypes":[],"target_id":"#getCleanId($inc.addition)"}##
-#end##
-#foreach($ext in $elem.extend)##
-#if(!$isFirstRel),#end#set($isFirstRel = false)##
-{"relation_type":"Extend","relation_stereotypes":[],"target_id":"#getCleanId($ext.extendedCase)"}##
-#end##
-#foreach($gen in $elem.generalization)##
-#if(!$isFirstRel),#end#set($isFirstRel = false)##
-{"relation_type":"Generalization","relation_stereotypes":[],"target_id":"#getCleanId($gen.general)"}##
-#end##
-#foreach($real in $elem.realization)##
-#if(!$isFirstRel),#end#set($isFirstRel = false)##
-{"relation_type":"Realization","relation_stereotypes":[],"target_id":"#if($real.supplier.size() > 0)#getCleanId($real.supplier.get(0))#end"}##
-#end##
-]}##
+#set($v = $!x.outgoingRelationsJson($elem))#if($v != ""),"outgoing_relations":$v#end##
+}##
 #end##
 ##
 ## ====================================================================

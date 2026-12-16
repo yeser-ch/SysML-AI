@@ -39,8 +39,6 @@ public final class Evaluation {
         r.systemPromptSource = tpl.source;
         if (testCase != null) {
             r.testId = testCase.id;
-            r.category = testCase.category;
-            r.expectedAnswer = testCase.expectedAnswer;
         }
 
         r.answer = service.ask(question, export.content, focusInfo, s);
