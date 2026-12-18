@@ -2,6 +2,12 @@
 
 Branch: `feature/free-prompt-full-model` (Basis: Stand SoSe 2026, Commit 2606f7d)
 
+## v3.7.2 – System-Prompt v1: Hinweis auf weggelassene Felder kommt an
+
+- **Problem:** Seit Export v8.0 fehlen leere Felder. Der Hinweis dazu (*Fields without a value are omitted …*) stand nur in `resources/System_Prompt.md`, nicht in der eingebauten Standardfassung `PromptLoader.DEFAULT_V1`. Außerdem hatte eine im Fenster gespeicherte, unveränderte alte Fassung unter `Dokumente\SysML-AI-QA\prompts\` Vorrang. Requests gingen daher weiter mit dem alten Prompt raus.
+- **Lösung:** `DEFAULT_V1` enthält den Hinweis. Die bisherige Standardfassung zählt als frühere Standardfassung. Eine gespeicherte eigene Fassung wird nur noch verwendet, wenn sie wirklich geändert wurde; eine unveränderte alte Fassung wird durch die aktuelle ersetzt.
+- Selbst geänderte Prompts bleiben unberührt.
+
 ## v3.7.1 – Export: Design Constraints und andere Requirement-Typen werden exportiert
 
 - **Problem:** Requirements vom Typ **Design Constraint** fehlten im Export (beim E-Scooter z. B. SUB-DRV-03 *Drive enable*, SUB-DRV-05 *Disc brake*, SUB-ENG-02 *BMS monitoring*). Sie tauchten nur als `target_id` bei Satisfy und Verify auf, die KI hielt sie deshalb für nicht vorhanden.
