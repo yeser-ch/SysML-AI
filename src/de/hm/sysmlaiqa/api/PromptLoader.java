@@ -39,7 +39,8 @@ public class PromptLoader {
                     + "With the first user message you receive the model as a JSON export: a flat list of elements, "
                     + "each with id, name, type, stereotypes, owner_id, documentation, values and relations "
                     + "(outgoing_relations, routing_details, association_ends, connector_details). "
-                    + "Relations reference other elements by id.\n"
+                    + "Relations reference other elements by id. "
+                    + "Fields without a value are omitted: a missing field means the value is not set in the model.\n"
                     + "Answer the user's questions about this model. Base your answers on the model data.\n"
                     + "{idInstruction}\n";
 
@@ -84,6 +85,11 @@ public class PromptLoader {
                     + "Answer the user's questions about this model. Base your answers on the model data.\n"
                     + "Answer in the language of the question.\n"
                     + "{answerStyle}\n"
+                    + "{idInstruction}",
+            // Standard bis v3.7.1 (ohne Hinweis auf weggelassene Felder)
+            "You are an assistant for SysML v1 models created in CATIA Magic.\n"
+                    + "With the first user message you receive the model as a JSON export: a flat list of elements, each with id, name, type, stereotypes, owner_id, documentation, values and relations (outgoing_relations, routing_details, association_ends, connector_details). Relations reference other elements by id.\n"
+                    + "Answer the user's questions about this model. Base your answers on the model data.\n"
                     + "{idInstruction}"));
 
     /** Ergebnis: Vorlage (mit Platzhaltern) und woher sie stammt. */
@@ -122,12 +128,12 @@ public class PromptLoader {
     public static Template loadTemplate(File baseDir, String format) {
         File custom = customFile(format);
         String text = read(custom);
-        if (text != null) return new Template(text, SOURCE_CUSTOM, custom);
+        // Eine gespeicherte, aber unveränderte Standardfassung (auch einer älteren Version) blockiert keine Updates
+        if (text != null && !isStandard(text, format)) return new Template(text, SOURCE_CUSTOM, custom);
         File installed = new File(baseDir, PROMPT_DIR + File.separator + fileName(format));
         text = read(installed);
         // Unveränderte Standardfassung (aktuell oder aus einer älteren Version) zählt als "default"
-        if (text != null && !LEGACY_DEFAULTS.contains(normalize(text))
-                && !normalize(text).equals(normalize(builtinDefault(format)))) {
+        if (text != null && !isStandard(text, format)) {
             return new Template(text, SOURCE_INSTALLED, installed);
         }
         return new Template(builtinDefault(format), SOURCE_DEFAULT, null);
@@ -206,6 +212,12 @@ public class PromptLoader {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /** true, wenn der Text der aktuellen oder einer früheren Standardfassung entspricht (also nicht selbst geändert). */
+    private static boolean isStandard(String text, String format) {
+        String t = normalize(text);
+        return LEGACY_DEFAULTS.contains(t) || t.equals(normalize(builtinDefault(format)));
     }
 
     private static String normalize(String s) {
