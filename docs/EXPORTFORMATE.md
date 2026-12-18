@@ -91,7 +91,7 @@ Jedes Element ist ein Objekt in einer flachen Liste. Die Hierarchie entsteht üb
 | `stereotypes`, `owner_id` | alle, falls vorhanden | Stereotypen, Besitzer |
 | `documentation` | alle, falls vorhanden | alle Kommentare des Elements (Dokumentation, z. B. Akzeptanzkriterium), mehrere mit ` \| ` verbunden |
 | `tagged_values` | alle, falls vorhanden | gesetzte Tagged Values der Stereotypen, z. B. `{"Id":"12","verifyMethod":"Test"}`; `Text` und `direction` stehen in eigenen Feldern |
-| `requirement_text` | Requirement und Spezialisierungen (z. B. Extended Requirement) | Anforderungstext (Tag `Text`) |
+| `requirement_text` | Requirement und Spezialisierungen (z. B. Extended Requirement, Design Constraint) | Anforderungstext (Tag `Text`) |
 | `constraint_equation` | Constraint, Constraint Block, Constraint Property | Gleichung bzw. Bedingung (bei Block/Property die der zugehörigen Constraints) |
 | `default_value` | Properties | Standardwert |
 | `property_type_id`, `property_type_name` | typisierte Elemente | Typ (z. B. Block oder Value Type) |
@@ -109,7 +109,7 @@ Jedes Element ist ein Objekt in einer flachen Liste. Die Hierarchie entsteht üb
 
 **Werte und Escaping in Java** (seit Export v8.0): Die Templates lesen Werte über die Klasse `ExportHelper` (im Template `$x`), nicht mehr über Velocity-Makros. CATIA startet Velocity im Kompatibilitätsmodus zu Version 1.7; darin übernahm ein Makro-Argument ohne Wert einen fremden Wert aus dem Kontext. Bis Export v7.4 standen deshalb bei vielen Elementen der eigene Name in `multiplicity`, `default_value`, `direction` und `requirement_text`, die eigene ID in `property_type_id`, die Anforderungstexte fehlten, `tagged_values` war immer leer, und Makro-Quelltext machte die Datei zu ungültigem JSON. Exporte vor und nach v8.0 nicht direkt vergleichen (neue `export_sha`).
 
-Exportiert werden nur SysML-v1-Elementtypen aus einer festen Liste (Blöcke, Interface Blocks, Interfaces, Ports, Properties, Value Types, Data Types, Enumerationen mit Literalen, Signale, Receptions, Operationen mit Parametern, Constraints, Anforderungen einschließlich Spezialisierungen wie Extended Requirement, Use Cases, Aktivitäten, Zustandsautomaten mit Events, Interaktionen, Pakete, Beziehungen). Diagramme, Tabellen und Bibliotheken fehlen absichtlich.
+Exportiert werden nur SysML-v1-Elementtypen aus einer festen Liste (Blöcke, Interface Blocks, Interfaces, Ports, Properties, Value Types, Data Types, Enumerationen mit Literalen, Signale, Receptions, Operationen mit Parametern, Constraints, Anforderungen einschließlich aller Spezialisierungen des Requirement-Stereotyps wie Extended Requirement oder Design Constraint, Use Cases, Aktivitäten, Zustandsautomaten mit Events, Interaktionen, Pakete, Beziehungen). Diagramme, Tabellen und Bibliotheken fehlen absichtlich.
 
 ---
 
