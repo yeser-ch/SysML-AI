@@ -2,6 +2,13 @@
 
 Branch: `feature/free-prompt-full-model` (Basis: Stand SoSe 2026, Commit 2606f7d)
 
+## v3.7.1 – Export: Design Constraints und andere Requirement-Typen werden exportiert
+
+- **Problem:** Requirements vom Typ **Design Constraint** fehlten im Export (beim E-Scooter z. B. SUB-DRV-03 *Drive enable*, SUB-DRV-05 *Disc brake*, SUB-ENG-02 *BMS monitoring*). Sie tauchten nur als `target_id` bei Satisfy und Verify auf, die KI hielt sie deshalb für nicht vorhanden.
+- **Ursache:** Die Whitelist in `sysml_flat_export.vm` prüfte nur, ob der Typname auf „Requirement“ endet. „Design Constraint“ tut das nicht. In `sysml_partial_export.vm` galt dasselbe für `requirement_text` und die Beziehungssuche der Element View.
+- **Lösung:** Neue Methode `ExportHelper.isRequirement(…)`: true, wenn das Element den Stereotyp Requirement bzw. AbstractRequirement oder eine Spezialisierung davon trägt (Design Constraint, Interface Requirement, Extended Requirement …). Eingebaut an allen drei Stellen, die alte Namensprüfung bleibt zusätzlich bestehen.
+- **Prüfskript:** `tools/export_pruefen.py` meldet beim Gesamtexport fehlende Ziele von Satisfy/Verify/Refine/Derive/Trace/Copy jetzt als Fehler und zählt Design Constraints bei den Requirements mit.
+
 ## v3.7.0 – Export v8.0: fehlerhafte Werte im SysML-v1-Export behoben
 
 - **Ursache:** CATIA startet Velocity im Kompatibilitätsmodus zu Version 1.7. Darin übernahm ein Makro-Argument ohne Wert einen fremden Wert aus dem Kontext. Bis Export v7.4 standen deshalb bei vielen Elementen der eigene Name in `requirement_text`, `default_value`, `direction` und `multiplicity`, die eigene ID in `property_type_id`; `tagged_values` war immer leer, und Makro-Quelltext machte die Datei zu ungültigem JSON.

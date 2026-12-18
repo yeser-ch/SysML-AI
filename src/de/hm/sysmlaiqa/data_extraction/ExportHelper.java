@@ -23,7 +23,9 @@ import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.ValueSpecification;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Wertauslese und JSON-Escaping für die Export-Templates (im Template als {@code $x}).
@@ -103,6 +105,33 @@ public class ExportHelper {
     /** Anforderungstext (Tag "Text" des Stereotyps Requirement bzw. einer Spezialisierung davon). */
     public String requirementText(Object o) {
         return esc(tag(o, TAG_TEXT));
+    }
+
+    /**
+     * true, wenn das Element den Stereotyp Requirement bzw. AbstractRequirement oder eine Spezialisierung
+     * davon trägt, z. B. Design Constraint, Interface Requirement, Extended Requirement. Erkennt damit auch
+     * Anforderungstypen, deren Name nicht auf "Requirement" endet.
+     */
+    public boolean isRequirement(Object o) {
+        if (!(o instanceof Element)) return false;
+        try {
+            for (Stereotype st : ((Element) o).getAppliedStereotype()) {
+                if (isRequirementStereotype(st, new HashSet<>())) return true;
+            }
+        } catch (Throwable t) {
+            // Export darf hier nie abbrechen
+        }
+        return false;
+    }
+
+    private static boolean isRequirementStereotype(Classifier c, Set<Classifier> seen) {
+        if (c == null || !seen.add(c)) return false;
+        String name = c.getName();
+        if ("Requirement".equals(name) || "AbstractRequirement".equals(name)) return true;
+        for (Generalization g : c.getGeneralization()) {
+            if (isRequirementStereotype(g.getGeneral(), seen)) return true;
+        }
+        return false;
     }
 
     /** Richtung eines Parameters bzw. einer FlowProperty (Tag "direction"); "" wenn nicht gesetzt. */
