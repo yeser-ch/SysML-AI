@@ -30,7 +30,7 @@
     $t == "PartProperty" || $t == "ValueProperty" || $t == "ReferenceProperty" || $t == "ConstraintProperty" || $t == "Property" || $t == "FlowProperty" || 
     $t == "Connector" || $t == "BindingConnector" || $t == "ItemFlow" ||
     $t == "Association" || $t == "AssociationClass" || $t == "InterfaceRealization" || $t == "Usage" ||
-    $t == "Requirement" || $t.endsWith("Requirement") || $t == "TestCase" || $t == "UseCase" || $t == "Actor" ||
+    $t == "Requirement" || $t.endsWith("Requirement") || $x.isRequirement($elem) || $t == "TestCase" || $t == "UseCase" || $t == "Actor" ||
     $t == "Activity" || $t.contains("Action") || $t.contains("Node") || 
     $t == "ControlFlow" || $t == "ObjectFlow" || $t == "ActivityPartition" || $t == "Pin" ||
     $t == "StateMachine" || $t == "Region" || $t == "State" || $t == "Pseudostate" || 
@@ -64,7 +64,7 @@
 #set($v = $!x.documentation($elem))#if($v != ""),"documentation":"$v"#end##
 ##
 ## --- A. WERTE & TEXTE ---
-#if($t.endsWith("Requirement"))##
+#if($t.endsWith("Requirement") || $x.isRequirement($elem))##
 #set($v = $!x.requirementText($elem))#if($v != ""),"requirement_text":"$v"#end##
 #end##
 ##

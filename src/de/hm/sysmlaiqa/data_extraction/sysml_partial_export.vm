@@ -176,7 +176,7 @@
 #set($SEARCH_CONNECTORS = true)##
 #set($SEARCH_INTERFACE_REALIZATION = true)##
 ## Kategorie B: Anforderungs-Elemente (Requirement, Test Case, Use Case, Actor)
-#elseif($elemType == "Requirement" || $elemType == "Test Case" || $elemType == "Use Case" || $elemType == "Actor")##
+#elseif($elemType == "Requirement" || $x.isRequirement($elem) || $elemType == "Test Case" || $elemType == "Use Case" || $elemType == "Actor")##
 #set($SEARCH_DEPENDENCIES = true)##
 #set($SEARCH_GENERALIZATIONS = true)##
 ## Kategorie C: Verhaltens-Elemente (Activity, Action-Typen, Call Behavior Action)
@@ -416,7 +416,7 @@
 #set($v = $!x.documentation($elem))#if($v != ""),"documentation":"$v"#end##
 ##
 ## --- A. WERTE & TEXTE ---
-#if($t.endsWith("Requirement"))##
+#if($t.endsWith("Requirement") || $x.isRequirement($elem))##
 #set($v = $!x.requirementText($elem))#if($v != ""),"requirement_text":"$v"#end##
 #end##
 ##
